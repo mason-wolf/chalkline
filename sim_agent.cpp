@@ -12,6 +12,7 @@
 #include <fstream>
 #include <vector>
 #include "cli/line_editor.h"
+#include "domain/domain_commands.h"
 
 namespace fs = std::filesystem;
 
@@ -48,6 +49,11 @@ void SimAgent::login(const std::string &machine_name)
         if (input == "cls" || input == "clear")
         {
             std::cout << "\033[2J\033[H";
+            continue;
+        }
+
+        if (handle_domain_shell_command(machine_name, input))
+        {
             continue;
         }
 
