@@ -66,7 +66,7 @@ function render(json, fresh) {
   const showHosts = document.getElementById('showhosts').checked;
   if (data) data.nodes.forEach(n => pos.set(n.id, {x: n.x, y: n.y}));
   data = json;
-  document.getElementById('title').textContent = data.title || 'simnet network';
+  document.getElementById('title').textContent = data.title || 'CHALKLINE network';
   vlanColor = new Map(data.vlans.filter(v => v.id !== 1).map((v, i) => [v.id, SLOTS[i] || OTHER]));
   const byId = new Map(data.nodes.map(n => [n.id, n]));
   data.links = data.links.filter(l => byId.has(l.source) && byId.has(l.target))
@@ -93,7 +93,7 @@ function render(json, fresh) {
   document.getElementById('stats').textContent = `${st.dev} switches/routers · ${st.host} machines · ${data.links.length} cables` +
     (data.links.some(l => !l.up) ? ` · ${data.links.filter(l => !l.up).length} down` : '');
   msg.style.display = data.nodes.length ? 'none' : 'flex';
-  msg.innerHTML = 'The network is empty.<br>Build one at the simnet prompt, e.g. <code>apply samples/afb/topology.yml</code>';
+  msg.innerHTML = 'The network is empty.<br>Build one at the CHALKLINE prompt, e.g. <code>apply samples/afb/topology.yml</code>';
 
   const ls = gLinks.selectAll('.link').data(links, l => l.source.id + '|' + l.sport + '|' + l.target.id);
   ls.exit().remove();
@@ -158,7 +158,7 @@ document.getElementById('find').oninput = e => {
 async function poll() {
   try { const t = await (await fetch('topology.json', {cache: 'no-store'})).text();
     if (t !== last) { last = t; render(JSON.parse(t), !framed); } }
-  catch (e) { document.getElementById('stats').textContent = 'lost contact with simnet (is it still running?)'; }
+  catch (e) { document.getElementById('stats').textContent = 'lost contact with CHALKLINE (is it still running?)'; }
   setTimeout(poll, 3000);
 }
 function fit(nodes) {

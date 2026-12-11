@@ -5,7 +5,7 @@
 namespace topo {
 
 // At the > prompt:
-//   import <script>                    run a file of simnet commands as if typed
+//   import <script>                    run a file of CHALKLINE commands as if typed
 //   apply <topology.yml> [--dry-run | --export <script>]
 // Returns true if the input was one of these.
 bool handle_top_level(const std::string &input);

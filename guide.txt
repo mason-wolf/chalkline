@@ -1,12 +1,12 @@
-SIMNET GUIDE
-============
+CHALKLINE GUIDE
+===============
 
 Build and run
 -------------
   ./build.sh
-  ./app
+  ./chalkline
 
-Machines are saved under devices/<name>/ in the folder you run ./app from.
+Machines are saved under devices/<name>/ in the folder you run ./chalkline from.
 Delete devices/ to start over.
 
 Storage: every workstation shares one base image (images/win11/, rebuilt on
@@ -223,12 +223,12 @@ Example: two VLANs and router-on-a-stick
                                    webview --lan = viewable from other computers;
                                    webview stop). Works offline: D3 is
                                    built in.
-  import my.simnet                 run a file of commands, one per line, exactly
+  import my.chalk                 run a file of commands, one per line, exactly
                                    as if you typed them (# starts a comment).
                                    It can go into devices: console sw01, enable,
                                    conf t, ..., end, exit.
   apply t.yml --dry-run            show the commands apply would run
-  apply t.yml --export t.simnet    save them as a script for import
+  apply t.yml --export t.chalk    save them as a script for import
 
 apply turns topology.yml into the same commands you would type, runs them, and
 reports any that failed (full output in devices/.net/apply.log). It skips what
