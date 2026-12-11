@@ -1,142 +1,44 @@
 #include "machine_manager.h"
+#include <cctype>
 #include <iostream>
 #include <filesystem>
 #include "sim_agent.h"
 #include <fstream>
 #include "tasks/tasks_commands.h"
 #include <vector>
-#include <termios.h>
-#include <unistd.h>
+#include "cli/line_editor.h"
 
 namespace fs = std::filesystem;
-
-static void render_command_line(const std::string &prompt, const std::string &line, size_t previous_size)
-{
-    std::cout << "\r" << prompt << line;
-    if (previous_size > line.size())
-    {
-        std::cout << std::string(previous_size - line.size(), ' ');
-    }
-    std::cout << "\r" << prompt << line << std::flush;
-}
-
-static std::string read_command_with_history(const std::string &prompt, std::vector<std::string> &history)
-{
-    struct termios original;
-    if (tcgetattr(STDIN_FILENO, &original) != 0)
-    {
-        std::string result;
-        std::getline(std::cin, result);
-        if (!result.empty() && (history.empty() || history.back() != result))
-        {
-            history.push_back(result);
-        }
-        return result;
-    }
-
-    struct termios raw = original;
-    raw.c_lflag &= ~(ICANON | ECHO);
-    tcsetattr(STDIN_FILENO, TCSANOW, &raw);
-
-    std::string current;
-    std::string draft;
-    size_t history_cursor = history.size();
-    size_t previous_size = 0;
-
-    std::cout << prompt << std::flush;
-
-    while (true)
-    {
-        char ch = 0;
-        if (read(STDIN_FILENO, &ch, 1) <= 0)
-        {
-            continue;
-        }
-
-        if (ch == '\n' || ch == '\r')
-        {
-            std::cout << "\n";
-            break;
-        }
-
-        if (ch == 0x1b)
-        {
-            char seq1 = 0;
-            char seq2 = 0;
-            if (read(STDIN_FILENO, &seq1, 1) <= 0)
-            {
-                continue;
-            }
-            if (read(STDIN_FILENO, &seq2, 1) <= 0)
-            {
-                continue;
-            }
-
-            if (seq1 == '[')
-            {
-                switch (seq2)
-                {
-                    case 'A':
-                        if (history_cursor > 0)
-                        {
-                            if (history_cursor == history.size())
-                            {
-                                draft = current;
-                            }
-                            --history_cursor;
-                            current = history[history_cursor];
-                            render_command_line(prompt, current, previous_size);
-                            previous_size = current.size();
-                        }
-                        break;
-                    case 'B':
-                        if (history_cursor < history.size())
-                        {
-                            ++history_cursor;
-                            current = (history_cursor == history.size()) ? draft : history[history_cursor];
-                            render_command_line(prompt, current, previous_size);
-                            previous_size = current.size();
-                        }
-                        break;
-                    default:
-                        break;
-                }
-            }
-            continue;
-        }
-
-        if (ch == 127 || ch == 8)
-        {
-            if (!current.empty())
-            {
-                current.pop_back();
-            }
-            render_command_line(prompt, current, previous_size);
-            previous_size = current.size();
-            continue;
-        }
-
-        if (ch >= 32)
-        {
-            current.push_back(ch);
-            std::cout << ch << std::flush;
-            previous_size = current.size();
-        }
-    }
-
-    tcsetattr(STDIN_FILENO, TCSANOW, &original);
-
-    if (!current.empty() && (history.empty() || history.back() != current))
-    {
-        history.push_back(current);
-    }
-
-    return current;
-}
 
 static std::string machine_root(const std::string &machine_name)
 {
     return "devices/" + machine_name;
+}
+
+/**
+ * Machine names become directory names under devices/, so only allow a plain
+ * name: letters, digits, '-', '_' and '.', and never "." or "..". This stops
+ * names like "../.." from reaching folders outside devices/.
+ */
+static bool is_valid_machine_name(const std::string &machine_name)
+{
+    if (machine_name.empty() || machine_name == "." || machine_name == "..")
+        return false;
+    for (unsigned char c : machine_name)
+    {
+        if (!(std::isalnum(c) || c == '-' || c == '_' || c == '.'))
+            return false;
+    }
+    return true;
+}
+
+static bool require_valid_machine_name(const std::string &machine_name)
+{
+    if (is_valid_machine_name(machine_name))
+        return true;
+    std::cout << "invalid machine name '" << machine_name
+              << "' (use letters, digits, '-', '_' or '.')\n";
+    return false;
 }
 
 void scaffold_services(const std::string &machine_name);
@@ -487,6 +389,8 @@ void handle_add_machine(const std::string &input)
         if (input.length() > 12)
         {
             std::string machine_name = input.substr(12);
+            if (!require_valid_machine_name(machine_name))
+                return;
             const std::string root = machine_root(machine_name);
             fs::create_directories(root);
             scaffold_fs(machine_name);
@@ -535,9 +439,12 @@ void handle_remove_machine(const std::string &input)
     std::string machine_name = input.substr(target_prefix.size());
     if (machine_name.empty())
     {
-        std::cout << "usage: remote machine <machine_name>\n";
+        std::cout << "usage: remove machine <machine_name>\n";
         return;
     }
+
+    if (!require_valid_machine_name(machine_name))
+        return;
 
     const std::string root = machine_root(machine_name);
     if (!fs::exists(root))
@@ -573,6 +480,11 @@ void handle_login(const std::string &input)
 
         std::string user = target.substr(0, at_pos);
         std::string machine_name = target.substr(at_pos + 1);
+        if (!is_valid_machine_name(machine_name))
+        {
+            std::cout << "ssh: Could not resolve hostname " << machine_name << "\n";
+            return;
+        }
         const std::string root = machine_root(machine_name);
 
         if (!fs::exists(root))

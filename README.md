@@ -20,3 +20,13 @@ Useful for:
 - command-line behavior training
 - SOC-style triage practice
 
+
+## Build and run
+
+```sh
+./build.sh   # needs g++ with C++20 support
+./app
+```
+
+At the `>` prompt: `add machine <name>`, `remove machine <name>`, `ssh <user>@<name>`.
+Machine data is written to `devices/<name>/` in the current directory.
