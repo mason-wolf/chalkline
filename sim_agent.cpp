@@ -57,6 +57,21 @@ void SimAgent::login(const std::string &machine_name)
             continue;
         }
 
+        if (input == "help" || input == "?")
+        {
+            std::cout <<
+                "Files      dir, cd, mkdir, move, ren, type, echo text > file\n"
+                "System     systeminfo, hostname, whoami, quser, tasklist, taskkill\n"
+                "Network    ipconfig, getmac, netstat -ano, arp -a, route print, ping, tracert, tnc\n"
+                "Accounts   net user, runas /user:<u> cmd, net use \\\\<host>\\<share> /user:<u>\n"
+                "Services   sc query, sc create, Get-Service, net start, schtasks\n"
+                "Registry   reg query <key>\n"
+                "Domain     Add-Computer -DomainName <d>, Remove-Computer, nltest /dsgetdc:<d>, Get-ADComputer\n"
+                "Events     Get-WinEvent -LogName Security|System -MaxEvents 20\n"
+                "Leave      exit        More: guide.txt section 2\n";
+            continue;
+        }
+
         if (netsim::handle_host_command(machine_name, input))
         {
             continue;
