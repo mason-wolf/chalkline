@@ -3,7 +3,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="style.css"></head><body>
 <header><h1 id="title">CHALKLINE</h1><span class="stats" id="stats"></span>
-<input type="search" id="find" placeholder="find a name or IP"><label><input type="checkbox" id="showhosts" checked> machines</label></header>
+<input type="search" id="find" placeholder="find a name or IP"><span class="stats" id="found"></span>
+<button id="overview" title="Back to the starting view">Overview</button><button id="expandall" title="Open every switch and router (slow on big networks)">Open all</button><label><input type="checkbox" id="showhosts" checked> machines</label></header>
 <div id="legend"></div><div id="tip"></div><div id="msg"></div><svg id="svg"></svg>
 <script src="vendor/d3.min.js"></script>
 <script src="app.js"></script></body></html>

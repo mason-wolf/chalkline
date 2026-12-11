@@ -223,6 +223,9 @@ Example: two VLANs and router-on-a-stick
                                    webview --lan = viewable from other computers;
                                    webview stop). Works offline: D3 is
                                    built in.
+                                   Big networks start folded up: click a
+                                   switch or router to open or close it,
+                                   or search a name or IP to jump to it.
   import my.chalk                 run a file of commands, one per line, exactly
                                    as if you typed them (# starts a comment).
                                    It can go into devices: console sw01, enable,
