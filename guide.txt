@@ -216,7 +216,7 @@ Example: two VLANs and router-on-a-stick
 
 6. Build from a file, and see it  (apply, import, webview)
 ---------------------------------------------------------
-  apply samples/afb/topology.yml   build the 100-device sample base network
+  apply samples/corp/topology.yml  build the 10,000-device sample corporate network
   webview                          draw the network at http://localhost:7351/
                                    (if 7351 is taken it uses the next free one;
                                    updates live; webview 9000 = other port;

@@ -11,7 +11,7 @@ the first build a run takes a few seconds.
 
 Each test runs in its own process inside an empty temp folder, so tests can
 create `devices/` and `images/` freely without touching your real ones or each other.
-`samples/` is linked into that folder, so `apply samples/afb/topology.yml` works.
+`samples/` is linked into that folder, so `apply samples/corp/topology.yml` works.
 
 ## Files
 

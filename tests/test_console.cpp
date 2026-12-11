@@ -181,29 +181,33 @@ TEST(console_device_config_survives_restart)
 
 TEST(console_apply_sample_topology)
 {
-    const std::string out = test::session({"apply samples/afb/topology.yml", "list"});
+    const std::string out = test::session({"apply samples/corp/topology.yml", "list"});
     CHECK_LACKS(out, "Error");
-    CHECK_HAS(out, "afb.local");
-    CHECK(fs::exists("devices/.net/core-sw01.cfg"));
-    CHECK(fs::exists("devices/.net/gw-rtr01.cfg"));
+    // 10,000 devices in all: 229 switches/routers + 9,772 machines.
+    CHECK_HAS(out, "229 switches/routers, 9772 machines");
+    CHECK_HAS(out, "no problems");
+    CHECK_HAS(out, "kestrel.local");
+    CHECK(fs::exists("devices/.net/hq-core01.cfg"));
+    CHECK(fs::exists("devices/.net/edge-rtr01.cfg"));
+    CHECK(fs::exists("devices/bos-ws0188"));
 
     const std::string json = webview::topology_json();
-    CHECK_HAS(json, "\"core-sw01\"");
-    CHECK_HAS(json, "Notional AFB base network");
+    CHECK_HAS(json, "\"hq-core01\"");
+    CHECK_HAS(json, "Kestrel Logistics corporate network");
 }
 
 TEST(console_apply_dry_run_changes_nothing)
 {
-    test::session({"apply samples/afb/topology.yml --dry-run"});
-    CHECK(!fs::exists("devices/.net/core-sw01.cfg"));
+    test::session({"apply samples/corp/topology.yml --dry-run"});
+    CHECK(!fs::exists("devices/.net/hq-core01.cfg"));
 }
 
 TEST(console_apply_export_writes_a_script)
 {
-    test::session({"apply samples/afb/topology.yml --export afb.chalk"});
-    const std::string script = test::read_file("afb.chalk");
-    CHECK_HAS(script, "add switch core-sw01");
-    CHECK(!fs::exists("devices/.net/core-sw01.cfg"));
+    test::session({"apply samples/corp/topology.yml --export corp.chalk"});
+    const std::string script = test::read_file("corp.chalk");
+    CHECK_HAS(script, "add switch hq-core01");
+    CHECK(!fs::exists("devices/.net/hq-core01.cfg"));
 }
 
 TEST(console_import_runs_a_script)
