@@ -14,6 +14,7 @@
 #include <vector>
 #include "cli/line_editor.h"
 #include "domain/domain_commands.h"
+#include "netsim/netsim.h"
 
 namespace fs = std::filesystem;
 
@@ -40,6 +41,8 @@ void SimAgent::login(const std::string &machine_name)
     while (true)
     {
         input = read_command_with_history(machine_name + " " + current_dir + ">", command_history);
+        if (!std::cin && input.empty())
+            break; // end of input (e.g. a piped script)
 
         if (input == "exit" || input == "logout")
         {
@@ -50,6 +53,11 @@ void SimAgent::login(const std::string &machine_name)
         if (input == "cls" || input == "clear")
         {
             std::cout << "\033[2J\033[H";
+            continue;
+        }
+
+        if (netsim::handle_host_command(machine_name, input))
+        {
             continue;
         }
 

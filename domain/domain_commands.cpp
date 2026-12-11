@@ -1,6 +1,7 @@
 #include "domain_commands.h"
 #include "../fs/vfs.h"
 #include "../events/handle_get_security_events.h"
+#include "../netsim/netsim.h"
 
 #include <algorithm>
 #include <cctype>
@@ -18,6 +19,13 @@ std::string current_windows_time_string(); // events/handle_get_security_events.
 namespace {
 
 const std::string DC_IP = "192.168.10.5";
+
+// The DC's address: what netsim gave it once it's cabled, else the old default.
+std::string dc_ip(const std::string &dc)
+{
+    const std::string ip = netsim::host_ip(dc);
+    return ip.empty() ? DC_IP : ip;
+}
 
 std::string machine_root(const std::string &machine_name)
 {
@@ -232,8 +240,9 @@ std::vector<std::string> all_machines()
         return names;
     for (const auto &entry : fs::directory_iterator("devices"))
     {
-        if (entry.is_directory())
-            names.push_back(entry.path().filename().string());
+        const std::string name = entry.path().filename().string();
+        if (entry.is_directory() && name[0] != '.') // devices/.net holds switches/routers
+            names.push_back(name);
     }
     std::sort(names.begin(), names.end());
     return names;
@@ -515,18 +524,22 @@ bool leave_domain(const std::string &machine_name)
 void handle_list_machines()
 {
     const auto names = all_machines();
-    if (names.empty())
+    const auto netdevs = netsim::network_devices();
+    if (names.empty() && netdevs.empty())
     {
         std::cout << "no machines (add one with: add machine <name>)\n";
         return;
     }
-    std::cout << std::left << std::setw(16) << "NAME" << std::setw(11) << "ROLE" << "DOMAIN\n";
+    std::cout << std::left << std::setw(16) << "NAME" << std::setw(11) << "ROLE" << std::setw(16) << "DOMAIN" << "IP\n";
     for (const auto &name : names)
     {
         const std::string domain = machine_domain(name);
-        std::cout << std::setw(16) << name << std::setw(11) << machine_role(name)
-                  << (domain.empty() ? "WORKGROUP" : domain) << "\n";
+        const std::string ip = netsim::host_ip(name);
+        std::cout << std::setw(16) << name << std::setw(11) << machine_role(name) << std::setw(16)
+                  << (domain.empty() ? "WORKGROUP" : domain) << (ip.empty() ? "(not connected)" : ip) << "\n";
     }
+    for (const auto &d : netdevs)
+        std::cout << std::setw(16) << d[0] << std::setw(11) << d[1] << std::setw(16) << "-" << d[2] << "\n";
 }
 
 void handle_show_domain(const std::string &domain)
@@ -539,7 +552,7 @@ void handle_show_domain(const std::string &domain)
     }
     const std::string real_domain = machine_domain(dc);
     std::cout << "Domain:  " << real_domain << " (" << netbios_name(real_domain) << ")\n";
-    std::cout << "DC:      " << dc << " (" << DC_IP << ")\n";
+    std::cout << "DC:      " << dc << " (" << dc_ip(dc) << ")\n";
     std::cout << "Computers:\n";
     for (const auto &c : read_computers(dc))
         std::cout << "  " << std::left << std::setw(16) << c.name << c.os << "\n";
@@ -589,7 +602,7 @@ bool handle_domain_shell_command(const std::string &machine_name, const std::str
             return true;
         }
         std::cout << "           DC: \\\\" << upper(target_dc) << "." << domain << "\n";
-        std::cout << "      Address: \\\\" << DC_IP << "\n";
+        std::cout << "      Address: \\\\" << dc_ip(target_dc) << "\n";
         std::cout << "     Dom Name: " << netbios_name(domain) << "\n";
         std::cout << "  Forest Name: " << domain << "\n";
         std::cout << " Dc Site Name: Default-First-Site-Name\n";
@@ -658,7 +671,7 @@ bool handle_domain_shell_command(const std::string &machine_name, const std::str
         std::cout << "Domain            : " << domain << "\n";
         std::cout << "Forest            : " << domain << "\n";
         std::cout << "HostName          : " << lower(dc) << "." << domain << "\n";
-        std::cout << "IPv4Address       : " << DC_IP << "\n";
+        std::cout << "IPv4Address       : " << dc_ip(dc) << "\n";
         std::cout << "IsGlobalCatalog   : True\n";
         std::cout << "Name              : " << upper(dc) << "\n";
         std::cout << "OperatingSystem   : " << machine_os(dc) << "\n";

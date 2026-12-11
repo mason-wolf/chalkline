@@ -9,6 +9,7 @@
 #include <vector>
 #include "cli/line_editor.h"
 #include "domain/domain_commands.h"
+#include "netsim/netsim.h"
 #include <iomanip>
 #include <sstream>
 #include <functional>
@@ -408,7 +409,7 @@ static bool create_machine(const std::string &machine_name)
     if (!require_valid_machine_name(machine_name))
         return false;
     const std::string root = machine_root(machine_name);
-    if (vfs::exists(root))
+    if (vfs::exists(root) || netsim::is_network_device(machine_name))
     {
         std::cout << "machine '" << machine_name << "' already exists\n";
         return false;
@@ -587,6 +588,7 @@ void handle_remove_machine(const std::string &input)
 
     if (role == "dc")
         forget_domain(machine_domain_before);
+    netsim::forget_host(machine_name);
     std::cout << "machine '" << machine_name << "' removed\n";
 }
 
@@ -605,6 +607,16 @@ void handle_login(const std::string &input)
 
         std::string user = target.substr(0, at_pos);
         std::string machine_name = target.substr(at_pos + 1);
+        if (is_valid_machine_name(machine_name) && netsim::is_network_device(machine_name))
+        {
+            if (user != "admin")
+            {
+                std::cout << "Permission denied, please try again. (switches and routers use: ssh admin@" << machine_name << ")\n";
+                return;
+            }
+            netsim::open_console(machine_name);
+            return;
+        }
         if (!is_valid_machine_name(machine_name))
         {
             std::cout << "ssh: Could not resolve hostname " << machine_name << "\n";
@@ -664,6 +676,8 @@ void MachineManager::run()
     while (true)
     {
         input = read_command_with_history("> ", history);
+        if (!std::cin && input.empty())
+            break; // end of input (e.g. a piped script)
 
         if (handle_exit(input))
         {
@@ -671,6 +685,11 @@ void MachineManager::run()
         }
 
         if (handle_clear(input))
+        {
+            continue;
+        }
+
+        if (netsim::handle_top_level(input))
         {
             continue;
         }
