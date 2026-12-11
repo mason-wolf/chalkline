@@ -5,6 +5,7 @@
 #include "network/net_commands.h"
 #include "process/process_commands.h"
 #include "events/handle_get_security_events.h"
+#include "events/logon_events.h"
 #include "tasks/tasks_commands.h"
 #include <cctype>
 #include <iostream>
@@ -57,6 +58,11 @@ void SimAgent::login(const std::string &machine_name)
         }
 
         if (netsim::handle_host_command(machine_name, input))
+        {
+            continue;
+        }
+
+        if (handle_logon_shell_command(machine_name, input))
         {
             continue;
         }

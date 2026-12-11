@@ -1,6 +1,7 @@
 #include "handle_get_security_events.h"
 #include "../fs/vfs.h"
 
+#include <algorithm>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
@@ -400,8 +401,11 @@ void handle_get_security_log_events(const std::string &machine_name)
     std::cout << "TimeCreated                      Id LevelDisplayName Message\n";
     std::cout << "-----------                      -- ---------------- -------\n";
 
-    for (const auto &event : events)
+    // newest first, like -MaxEvents 20
+    const size_t shown = std::min<size_t>(events.size(), 20);
+    for (size_t i = 0; i < shown; ++i)
     {
+        const auto &event = events[i];
         std::cout << std::left << std::setw(32) << event.time_created
                   << std::right << std::setw(6) << event.id
                   << ' ' << std::left << std::setw(18) << event.level
