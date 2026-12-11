@@ -25,6 +25,7 @@ each start). devices/<name>/ only holds that machine's own changes, so
   remove machine ws01         delete a machine (a member leaves its domain first;
                               a DC can't be removed while it still has members)
   ssh Administrator@ws01      log in to a machine
+  bruteforce / spray          failed-logon noise (section 5)
   clear / exit
 
   Network (details in section 4):
@@ -58,6 +59,16 @@ Events     Get-WinEvent -LogName Security -MaxEvents 20
 Leave      exit / logout
 
 Most commands you run are written to that machine's Security log as event 4688.
+
+Accounts   net user bob Summer2026! /add      add a local account (on a DC: a domain account)
+           net user bob NewPass1              change a password
+           net user bob /delete
+           Every account's password is P@ssw0rd! until you change it.
+           Guest and krbtgt are disabled.
+Creds      runas /user:LAB\bob cmd             asks for the password
+           runas /netonly /user:LAB\bob cmd    no check, logon type 9
+           net use \\dc01\C$ /user:LAB\bob <password|*>
+           net use \\dc01\C$                   as you (no 4648)
 
 
 3. Active Directory
@@ -172,6 +183,34 @@ Example: two VLANs and router-on-a-stick
   > set ip dc01 10.0.20.5/24 10.0.20.1
   > ssh Administrator@ws01
   ws01 C:\> tracert dc01
+
+
+5. Logon events (Security log)
+------------------------------
+  4624  logon succeeded       4625  logon failed       4648  explicit credentials used
+
+  What                           Where it's logged          Logon type
+  ssh user@ws01                  ws01: 4624 or 4625         8  (sshd.exe)
+  runas /user:... (on ws01)      ws01: 4648, 4624 or 4625   2  (9 with /netonly)
+  net use \\dc01\x /user:... (ws01)
+                                 ws01: 4648
+                                 dc01: 4624 or 4625         3  (NTLM, from ws01's IP)
+
+  4625 Sub Status: 0xC0000064 no such user, 0xC000006A wrong password,
+  0xC0000072 account disabled.
+
+  Generate noise from the > prompt:
+  bruteforce dc01 LAB\Administrator 50 from ws02
+                       50 tries from a password list: 50x 4648 on ws02, 4625 on dc01.
+                       After 20 wrong guesses it tries the real password, so
+                       21+ tries ends with a 4624 (a successful brute force).
+  spray dc01 Summer2026! from ws02
+                       one password against every account on dc01.
+  Leave off "from ws02" for attempts from outside (no 4648, no source).
+
+  Hunt with:
+  Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4625} -MaxEvents 5
+  Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4648} -MaxEvents 5
 
 
 Quick start

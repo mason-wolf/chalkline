@@ -10,6 +10,7 @@
 #include "cli/line_editor.h"
 #include "domain/domain_commands.h"
 #include "netsim/netsim.h"
+#include "events/logon_events.h"
 #include <iomanip>
 #include <sstream>
 #include <functional>
@@ -655,11 +656,20 @@ void handle_login(const std::string &input)
             return;
         }
 
-        if (user != stored_user)
+        // sshd logs every try in the machine's Security log (logon type 8).
+        LogonAttempt attempt;
+        attempt.target = machine_name;
+        split_account(user, machine_name, attempt.domain, attempt.user);
+        attempt.type = LogonType::NetworkCleartext;
+        if (attempt.user != stored_user)
         {
+            attempt.password = "";
+            attempt_logon(attempt); // unknown/blocked user -> 4625
             std::cout << "Permission denied, please try again.\n";
             return;
         }
+        attempt.password = account_password(machine_name, stored_user); // key-based login
+        attempt_logon(attempt);
 
         SimAgent agent;
         agent.login(machine_name);
@@ -690,6 +700,11 @@ void MachineManager::run()
         }
 
         if (netsim::handle_top_level(input))
+        {
+            continue;
+        }
+
+        if (handle_logon_top_level(input))
         {
             continue;
         }
