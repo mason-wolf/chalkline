@@ -1,0 +1,628 @@
+# Notional corporate network: 10,000 devices.
+#       7 routers   internet edge, WAN hub and one router per branch office
+#     221 switches  HQ core, a layer-3 distribution switch per building, the
+#                   data center and each branch, and 48-port access switches
+#    9772 machines  297 data-center servers (incl. the domain controller), 10 branch
+#                   servers and 9,465 workstations
+# The company, names and addresses are made up. The layout follows a typical
+# enterprise: internet edge -> HQ core -> building distribution -> access,
+# a data center behind the core, and branch offices over a hub-and-spoke WAN.
+#
+# Addressing (10.0.0.0/8):
+#   10.0.0.0/24     point-to-point /30 links between routers and layer-3 switches
+#   10.1.0.0/16     data center: VLANs 200-240
+#   10.10.0.0/17    HQ campus: one /19 per building, one /23 per floor
+#   10.32-36.0.0/16 branch offices (Chicago, Atlanta, Dallas, Seattle, Boston)
+#
+#   apply samples/corp/topology.yml     build it (takes a few minutes)
+#   webview                             look at it (http://localhost:7351/)
+
+name: Kestrel Logistics corporate network
+domain: kestrel.local
+
+vlans:
+  # Data center (Bldg A basement): gateway dc-dist01
+  200: {name: DC-INFRA, subnet: 10.1.0.0/24, gateway: dc-dist01}
+  210: {name: DC-APP, subnet: 10.1.4.0/22, gateway: dc-dist01}
+  220: {name: DC-DB, subnet: 10.1.8.0/24, gateway: dc-dist01}
+  230: {name: DC-BACKUP, subnet: 10.1.12.0/24, gateway: dc-dist01}
+  240: {name: DC-ADMIN, subnet: 10.1.14.0/24, gateway: dc-dist01}
+
+  # HQ Building A: executive tower: one VLAN and /23 per floor, gateway hqa-dist01
+  101: {name: HQA-FL01, subnet: 10.10.0.0/23, gateway: hqa-dist01}
+  102: {name: HQA-FL02, subnet: 10.10.2.0/23, gateway: hqa-dist01}
+  103: {name: HQA-FL03, subnet: 10.10.4.0/23, gateway: hqa-dist01}
+  104: {name: HQA-FL04, subnet: 10.10.6.0/23, gateway: hqa-dist01}
+  105: {name: HQA-FL05, subnet: 10.10.8.0/23, gateway: hqa-dist01}
+  106: {name: HQA-FL06, subnet: 10.10.10.0/23, gateway: hqa-dist01}
+  107: {name: HQA-FL07, subnet: 10.10.12.0/23, gateway: hqa-dist01}
+  108: {name: HQA-FL08, subnet: 10.10.14.0/23, gateway: hqa-dist01}
+  109: {name: HQA-FL09, subnet: 10.10.16.0/23, gateway: hqa-dist01}
+  110: {name: HQA-FL10, subnet: 10.10.18.0/23, gateway: hqa-dist01}
+
+  # HQ Building B: engineering: one VLAN and /23 per floor, gateway hqb-dist01
+  121: {name: HQB-FL01, subnet: 10.10.32.0/23, gateway: hqb-dist01}
+  122: {name: HQB-FL02, subnet: 10.10.34.0/23, gateway: hqb-dist01}
+  123: {name: HQB-FL03, subnet: 10.10.36.0/23, gateway: hqb-dist01}
+  124: {name: HQB-FL04, subnet: 10.10.38.0/23, gateway: hqb-dist01}
+  125: {name: HQB-FL05, subnet: 10.10.40.0/23, gateway: hqb-dist01}
+  126: {name: HQB-FL06, subnet: 10.10.42.0/23, gateway: hqb-dist01}
+  127: {name: HQB-FL07, subnet: 10.10.44.0/23, gateway: hqb-dist01}
+  128: {name: HQB-FL08, subnet: 10.10.46.0/23, gateway: hqb-dist01}
+
+  # HQ Building C: operations and support center: one VLAN and /23 per floor, gateway hqc-dist01
+  141: {name: HQC-FL01, subnet: 10.10.64.0/23, gateway: hqc-dist01}
+  142: {name: HQC-FL02, subnet: 10.10.66.0/23, gateway: hqc-dist01}
+  143: {name: HQC-FL03, subnet: 10.10.68.0/23, gateway: hqc-dist01}
+  144: {name: HQC-FL04, subnet: 10.10.70.0/23, gateway: hqc-dist01}
+  145: {name: HQC-FL05, subnet: 10.10.72.0/23, gateway: hqc-dist01}
+  146: {name: HQC-FL06, subnet: 10.10.74.0/23, gateway: hqc-dist01}
+
+  # HQ Building D: finance, HR and legal: one VLAN and /23 per floor, gateway hqd-dist01
+  161: {name: HQD-FL01, subnet: 10.10.96.0/23, gateway: hqd-dist01}
+  162: {name: HQD-FL02, subnet: 10.10.98.0/23, gateway: hqd-dist01}
+  163: {name: HQD-FL03-IT, subnet: 10.10.100.0/23, gateway: hqd-dist01}
+  164: {name: HQD-FL04, subnet: 10.10.102.0/23, gateway: hqd-dist01}
+  165: {name: HQD-FL05, subnet: 10.10.104.0/23, gateway: hqd-dist01}
+  166: {name: HQD-FL06, subnet: 10.10.106.0/23, gateway: hqd-dist01}
+
+  # Chicago regional office: gateway chi-core01
+  301: {name: CHI-USERS1, subnet: 10.32.0.0/22, gateway: chi-core01}
+  302: {name: CHI-USERS2, subnet: 10.32.4.0/22, gateway: chi-core01}
+  303: {name: CHI-USERS3, subnet: 10.32.8.0/22, gateway: chi-core01}
+  304: {name: CHI-USERS4, subnet: 10.32.12.0/22, gateway: chi-core01}
+  309: {name: CHI-SERVERS, subnet: 10.32.100.0/24, gateway: chi-core01}
+
+  # Atlanta regional office: gateway atl-core01
+  311: {name: ATL-USERS1, subnet: 10.33.0.0/22, gateway: atl-core01}
+  312: {name: ATL-USERS2, subnet: 10.33.4.0/22, gateway: atl-core01}
+  313: {name: ATL-USERS3, subnet: 10.33.8.0/22, gateway: atl-core01}
+  319: {name: ATL-SERVERS, subnet: 10.33.100.0/24, gateway: atl-core01}
+
+  # Dallas distribution center: gateway dal-core01
+  321: {name: DAL-USERS1, subnet: 10.34.0.0/22, gateway: dal-core01}
+  322: {name: DAL-USERS2, subnet: 10.34.4.0/22, gateway: dal-core01}
+  323: {name: DAL-USERS3, subnet: 10.34.8.0/22, gateway: dal-core01}
+  329: {name: DAL-SERVERS, subnet: 10.34.100.0/24, gateway: dal-core01}
+
+  # Seattle sales office: gateway sea-core01
+  331: {name: SEA-USERS1, subnet: 10.35.0.0/22, gateway: sea-core01}
+  332: {name: SEA-USERS2, subnet: 10.35.4.0/22, gateway: sea-core01}
+  339: {name: SEA-SERVERS, subnet: 10.35.100.0/24, gateway: sea-core01}
+
+  # Boston sales office: gateway bos-core01
+  341: {name: BOS-USERS1, subnet: 10.36.0.0/22, gateway: bos-core01}
+  342: {name: BOS-USERS2, subnet: 10.36.4.0/22, gateway: bos-core01}
+  349: {name: BOS-SERVERS, subnet: 10.36.100.0/24, gateway: bos-core01}
+
+routers:
+  edge-rtr01:                    # internet edge, HQ data center
+    model: C8300-1N1S-6T
+    interfaces:
+      gi0/0/0: {ip: 198.51.100.2/30, description: ISP uplink (not simulated)}
+      gi0/0/1: {ip: 10.0.0.1/30, description: to hq-core01}
+    routes:
+      - 10.0.0.0/8 10.0.0.2
+    config: |
+      ip access-list extended INTERNET-IN
+       remark nothing from the internet reaches SMB, RDP, SSH or telnet
+       deny tcp any any eq 445 log
+       deny tcp any any eq 3389 log
+       deny tcp any any eq 22 log
+       deny tcp any any eq 23 log
+       permit ip any any
+      interface gi0/0/0
+       ip access-group INTERNET-IN in
+
+  wan-rtr01:                     # WAN hub: one link per branch office
+    model: C8300-1N1S-6T
+    interfaces:
+      gi0/0/0: {ip: 10.0.0.5/30, description: to hq-core01}
+      gi0/0/1: {ip: 10.0.0.29/30, description: WAN to chi-rtr01}
+      gi0/0/2: {ip: 10.0.0.37/30, description: WAN to atl-rtr01}
+      gi0/0/3: {ip: 10.0.0.45/30, description: WAN to dal-rtr01}
+      gi0/0/4: {ip: 10.0.0.53/30, description: WAN to sea-rtr01}
+      gi0/0/5: {ip: 10.0.0.61/30, description: WAN to bos-rtr01}
+    routes:
+      - 0.0.0.0/0 10.0.0.6
+      - 10.32.0.0/16 10.0.0.30
+      - 10.33.0.0/16 10.0.0.38
+      - 10.34.0.0/16 10.0.0.46
+      - 10.35.0.0/16 10.0.0.54
+      - 10.36.0.0/16 10.0.0.62
+
+  chi-rtr01:                   # Chicago regional office
+    model: ISR4331
+    interfaces:
+      gi0/0/0: {ip: 10.0.0.30/30, description: WAN to wan-rtr01}
+      gi0/0/1: {ip: 10.0.0.33/30, description: to chi-core01}
+    routes:
+      - 0.0.0.0/0 10.0.0.29
+      - 10.32.0.0/16 10.0.0.34
+
+  atl-rtr01:                   # Atlanta regional office
+    model: ISR4331
+    interfaces:
+      gi0/0/0: {ip: 10.0.0.38/30, description: WAN to wan-rtr01}
+      gi0/0/1: {ip: 10.0.0.41/30, description: to atl-core01}
+    routes:
+      - 0.0.0.0/0 10.0.0.37
+      - 10.33.0.0/16 10.0.0.42
+
+  dal-rtr01:                   # Dallas distribution center
+    model: ISR4331
+    interfaces:
+      gi0/0/0: {ip: 10.0.0.46/30, description: WAN to wan-rtr01}
+      gi0/0/1: {ip: 10.0.0.49/30, description: to dal-core01}
+    routes:
+      - 0.0.0.0/0 10.0.0.45
+      - 10.34.0.0/16 10.0.0.50
+
+  sea-rtr01:                   # Seattle sales office
+    model: ISR4331
+    interfaces:
+      gi0/0/0: {ip: 10.0.0.54/30, description: WAN to wan-rtr01}
+      gi0/0/1: {ip: 10.0.0.57/30, description: to sea-core01}
+    routes:
+      - 0.0.0.0/0 10.0.0.53
+      - 10.35.0.0/16 10.0.0.58
+
+  bos-rtr01:                   # Boston sales office
+    model: ISR4331
+    interfaces:
+      gi0/0/0: {ip: 10.0.0.62/30, description: WAN to wan-rtr01}
+      gi0/0/1: {ip: 10.0.0.65/30, description: to bos-core01}
+    routes:
+      - 0.0.0.0/0 10.0.0.61
+      - 10.36.0.0/16 10.0.0.66
+
+switches:
+  # ---- HQ core (layer 3): routes between buildings, the data center, the WAN and the internet ----
+  hq-core01:
+    model: C9300-48P
+    routing: true
+    interfaces:
+      te1/1/1: {ip: 10.0.0.2/30, description: to edge-rtr01}
+      te1/1/2: {ip: 10.0.0.6/30, description: to wan-rtr01}
+      te1/1/3: {ip: 10.0.0.9/30, description: to dc-dist01}
+      te1/1/4: {ip: 10.0.0.13/30, description: to hqa-dist01}
+      gi1/0/1: {ip: 10.0.0.17/30, description: to hqb-dist01}
+      gi1/0/2: {ip: 10.0.0.21/30, description: to hqc-dist01}
+      gi1/0/3: {ip: 10.0.0.25/30, description: to hqd-dist01}
+    routes:
+      - 0.0.0.0/0 10.0.0.1
+      - 10.1.0.0/16 10.0.0.10
+      - 10.10.0.0/19 10.0.0.14
+      - 10.10.32.0/19 10.0.0.18
+      - 10.10.64.0/19 10.0.0.22
+      - 10.10.96.0/19 10.0.0.26
+      - 10.32.0.0/16 10.0.0.5
+      - 10.33.0.0/16 10.0.0.5
+      - 10.34.0.0/16 10.0.0.5
+      - 10.35.0.0/16 10.0.0.5
+      - 10.36.0.0/16 10.0.0.5
+
+  # ---- Data center: distribution (layer 3) and top-of-rack switches ----
+  dc-dist01:
+    model: C9300-48P
+    routing: true
+    interfaces:
+      te1/1/4: {ip: 10.0.0.10/30, description: to hq-core01}
+    routes:
+      - 0.0.0.0/0 10.0.0.9
+    config: |
+      ip access-list extended DC-ADMIN-ONLY
+       remark RDP and SSH into servers only from the IT floor and the jump boxes
+       permit tcp 10.10.100.0 0.0.1.255 any eq 3389
+       permit tcp 10.1.14.0 0.0.0.255 any eq 3389
+       permit tcp 10.10.100.0 0.0.1.255 any eq 22
+       permit tcp 10.1.14.0 0.0.0.255 any eq 22
+       deny tcp any any eq 3389 log
+       deny tcp any any eq 22 log
+       permit ip any any
+      ip access-list extended DB-PROTECT
+       remark databases: only the app tier, admins and backups may connect
+       permit ip 10.1.4.0 0.0.3.255 any
+       permit ip 10.1.12.0 0.0.0.255 any
+       permit ip 10.1.14.0 0.0.0.255 any
+       permit tcp any any established
+       permit icmp any any echo-reply
+       deny ip any any log
+      interface vlan 200
+       ip access-group DC-ADMIN-ONLY out
+      interface vlan 210
+       ip access-group DC-ADMIN-ONLY out
+      interface vlan 220
+       ip access-group DB-PROTECT out
+
+  dc-tor{01..07}: {model: C9300-48P, uplink: dc-dist01}
+
+  # ---- HQ Building A: executive tower ----
+  hqa-dist01:
+    model: C9300-48P
+    routing: true
+    interfaces:
+      te1/1/4: {ip: 10.0.0.14/30, description: to hq-core01}
+    routes:
+      - 0.0.0.0/0 10.0.0.13
+  hqa-as{01..50}: {model: C9300-48P, uplink: hqa-dist01}   # 5 per floor
+
+  # ---- HQ Building B: engineering ----
+  hqb-dist01:
+    model: C9300-48P
+    routing: true
+    interfaces:
+      te1/1/4: {ip: 10.0.0.18/30, description: to hq-core01}
+    routes:
+      - 0.0.0.0/0 10.0.0.17
+  hqb-as{01..40}: {model: C9300-48P, uplink: hqb-dist01}   # 5 per floor
+
+  # ---- HQ Building C: operations and support center ----
+  hqc-dist01:
+    model: C9300-48P
+    routing: true
+    interfaces:
+      te1/1/4: {ip: 10.0.0.22/30, description: to hq-core01}
+    routes:
+      - 0.0.0.0/0 10.0.0.21
+  hqc-as{01..36}: {model: C9300-48P, uplink: hqc-dist01}   # 6 per floor
+
+  # ---- HQ Building D: finance, HR and legal ----
+  hqd-dist01:
+    model: C9300-48P
+    routing: true
+    interfaces:
+      te1/1/4: {ip: 10.0.0.26/30, description: to hq-core01}
+    routes:
+      - 0.0.0.0/0 10.0.0.25
+    config: |
+      ip access-list extended FIN-PROTECT
+       remark finance floors (1-2): only finance, IT and the data center may open connections in
+       permit ip 10.1.0.0 0.0.255.255 any
+       permit ip 10.10.100.0 0.0.1.255 any
+       permit ip 10.10.96.0 0.0.3.255 any
+       permit tcp any any established
+       permit icmp any any echo-reply
+       deny ip any any log
+      interface vlan 161
+       ip access-group FIN-PROTECT out
+      interface vlan 162
+       ip access-group FIN-PROTECT out
+  hqd-as{01..24}: {model: C9300-48P, uplink: hqd-dist01}   # 4 per floor
+
+  # ---- Chicago regional office ----
+  chi-core01:
+    model: C9300-48P
+    routing: true
+    interfaces:
+      te1/1/4: {ip: 10.0.0.34/30, description: to chi-rtr01}
+    routes:
+      - 0.0.0.0/0 10.0.0.33
+  chi-as{01..20}: {model: C9300-48P, uplink: chi-core01}
+
+  # ---- Atlanta regional office ----
+  atl-core01:
+    model: C9300-48P
+    routing: true
+    interfaces:
+      te1/1/4: {ip: 10.0.0.42/30, description: to atl-rtr01}
+    routes:
+      - 0.0.0.0/0 10.0.0.41
+  atl-as{01..15}: {model: C9300-48P, uplink: atl-core01}
+
+  # ---- Dallas distribution center ----
+  dal-core01:
+    model: C9300-48P
+    routing: true
+    interfaces:
+      te1/1/4: {ip: 10.0.0.50/30, description: to dal-rtr01}
+    routes:
+      - 0.0.0.0/0 10.0.0.49
+  dal-as{01..09}: {model: C9300-48P, uplink: dal-core01}
+
+  # ---- Seattle sales office ----
+  sea-core01:
+    model: C9300-48P
+    routing: true
+    interfaces:
+      te1/1/4: {ip: 10.0.0.58/30, description: to sea-rtr01}
+    routes:
+      - 0.0.0.0/0 10.0.0.57
+  sea-as{01..06}: {model: C9300-48P, uplink: sea-core01}
+
+  # ---- Boston sales office ----
+  bos-core01:
+    model: C9300-48P
+    routing: true
+    interfaces:
+      te1/1/4: {ip: 10.0.0.66/30, description: to bos-rtr01}
+    routes:
+      - 0.0.0.0/0 10.0.0.65
+  bos-as{01..04}: {model: C9300-48P, uplink: bos-core01}
+
+links:
+  - edge-rtr01 gi0/0/1 hq-core01 te1/1/1
+  - wan-rtr01 gi0/0/0 hq-core01 te1/1/2
+  - dc-dist01 te1/1/4 hq-core01 te1/1/3
+  - hqa-dist01 te1/1/4 hq-core01 te1/1/4
+  - hqb-dist01 te1/1/4 hq-core01 gi1/0/1
+  - hqc-dist01 te1/1/4 hq-core01 gi1/0/2
+  - hqd-dist01 te1/1/4 hq-core01 gi1/0/3
+  - chi-rtr01 gi0/0/0 wan-rtr01 gi0/0/1
+  - chi-rtr01 gi0/0/1 chi-core01 te1/1/4
+  - atl-rtr01 gi0/0/0 wan-rtr01 gi0/0/2
+  - atl-rtr01 gi0/0/1 atl-core01 te1/1/4
+  - dal-rtr01 gi0/0/0 wan-rtr01 gi0/0/3
+  - dal-rtr01 gi0/0/1 dal-core01 te1/1/4
+  - sea-rtr01 gi0/0/0 wan-rtr01 gi0/0/4
+  - sea-rtr01 gi0/0/1 sea-core01 te1/1/4
+  - bos-rtr01 gi0/0/0 wan-rtr01 gi0/0/5
+  - bos-rtr01 gi0/0/1 bos-core01 te1/1/4
+
+hosts:
+  # ---- Data center servers (static addresses) ----
+  dc01: {switch: dc-tor01, vlan: 200, role: dc, ip: 10.1.0.10}
+  # file servers
+  srv-file{01..08}: {switch: dc-tor01, vlan: 200, role: server, ip: 10.1.0.20+}
+  # print servers
+  srv-print{01..04}: {switch: dc-tor01, vlan: 200, role: server, ip: 10.1.0.28+}
+  # SCCM / endpoint management
+  srv-sccm{01..02}: {switch: dc-tor01, vlan: 200, role: server, ip: 10.1.0.32+}
+  # WSUS patching
+  srv-wsus{01..02}: {switch: dc-tor01, vlan: 200, role: server, ip: 10.1.0.34+}
+  # certificate authority
+  srv-pki{01..02}: {switch: dc-tor01, vlan: 200, role: server, ip: 10.1.0.36+}
+  # SIEM / log collectors
+  srv-siem{01..04}: {switch: dc-tor01, vlan: 200, role: server, ip: 10.1.0.38+}
+  # antivirus / EDR console
+  srv-av{01..02}: {switch: dc-tor01, vlan: 200, role: server, ip: 10.1.0.42+}
+  # mail
+  srv-mail{01..06}: {switch: dc-tor01, vlan: 210, role: server, ip: 10.1.4.11+}
+  # intranet and web front ends
+  srv-web{001..013}: {switch: dc-tor01, vlan: 210, role: server, ip: 10.1.4.17+}
+  srv-web{014..040}: {switch: dc-tor02, vlan: 210, role: server, ip: 10.1.4.30+}
+  # line-of-business application servers
+  srv-app{001..017}: {switch: dc-tor02, vlan: 210, role: server, ip: 10.1.4.57+}
+  srv-app{018..061}: {switch: dc-tor03, vlan: 210, role: server, ip: 10.1.4.74+}
+  srv-app{062..105}: {switch: dc-tor04, vlan: 210, role: server, ip: 10.1.4.118+}
+  srv-app{106..149}: {switch: dc-tor05, vlan: 210, role: server, ip: 10.1.4.162+}
+  srv-app{150..160}: {switch: dc-tor06, vlan: 210, role: server, ip: 10.1.4.206+}
+  # SQL Server
+  srv-sql{001..033}: {switch: dc-tor06, vlan: 220, role: server, ip: 10.1.8.11+}
+  srv-sql{034..048}: {switch: dc-tor07, vlan: 220, role: server, ip: 10.1.8.44+}
+  # backup / media servers
+  srv-bkp{01..12}: {switch: dc-tor07, vlan: 230, role: server, ip: 10.1.12.11+}
+  # admin jump boxes
+  srv-jump{01..06}: {switch: dc-tor07, vlan: 240, role: server, ip: 10.1.14.11+}
+
+  # ---- HQ Building A: executive tower: workstations on DHCP ----
+  hqa-ws{0001..0046}: {switch: hqa-as01, vlan: 101}
+  hqa-ws{0047..0092}: {switch: hqa-as02, vlan: 101}
+  hqa-ws{0093..0138}: {switch: hqa-as03, vlan: 101}
+  hqa-ws{0139..0184}: {switch: hqa-as04, vlan: 101}
+  hqa-ws{0185..0230}: {switch: hqa-as05, vlan: 101}
+  hqa-ws{0231..0276}: {switch: hqa-as06, vlan: 102}
+  hqa-ws{0277..0322}: {switch: hqa-as07, vlan: 102}
+  hqa-ws{0323..0368}: {switch: hqa-as08, vlan: 102}
+  hqa-ws{0369..0414}: {switch: hqa-as09, vlan: 102}
+  hqa-ws{0415..0460}: {switch: hqa-as10, vlan: 102}
+  hqa-ws{0461..0506}: {switch: hqa-as11, vlan: 103}
+  hqa-ws{0507..0552}: {switch: hqa-as12, vlan: 103}
+  hqa-ws{0553..0598}: {switch: hqa-as13, vlan: 103}
+  hqa-ws{0599..0644}: {switch: hqa-as14, vlan: 103}
+  hqa-ws{0645..0690}: {switch: hqa-as15, vlan: 103}
+  hqa-ws{0691..0736}: {switch: hqa-as16, vlan: 104}
+  hqa-ws{0737..0782}: {switch: hqa-as17, vlan: 104}
+  hqa-ws{0783..0828}: {switch: hqa-as18, vlan: 104}
+  hqa-ws{0829..0874}: {switch: hqa-as19, vlan: 104}
+  hqa-ws{0875..0920}: {switch: hqa-as20, vlan: 104}
+  hqa-ws{0921..0966}: {switch: hqa-as21, vlan: 105}
+  hqa-ws{0967..1012}: {switch: hqa-as22, vlan: 105}
+  hqa-ws{1013..1058}: {switch: hqa-as23, vlan: 105}
+  hqa-ws{1059..1104}: {switch: hqa-as24, vlan: 105}
+  hqa-ws{1105..1150}: {switch: hqa-as25, vlan: 105}
+  hqa-ws{1151..1196}: {switch: hqa-as26, vlan: 106}
+  hqa-ws{1197..1242}: {switch: hqa-as27, vlan: 106}
+  hqa-ws{1243..1288}: {switch: hqa-as28, vlan: 106}
+  hqa-ws{1289..1334}: {switch: hqa-as29, vlan: 106}
+  hqa-ws{1335..1380}: {switch: hqa-as30, vlan: 106}
+  hqa-ws{1381..1426}: {switch: hqa-as31, vlan: 107}
+  hqa-ws{1427..1472}: {switch: hqa-as32, vlan: 107}
+  hqa-ws{1473..1518}: {switch: hqa-as33, vlan: 107}
+  hqa-ws{1519..1564}: {switch: hqa-as34, vlan: 107}
+  hqa-ws{1565..1610}: {switch: hqa-as35, vlan: 107}
+  hqa-ws{1611..1656}: {switch: hqa-as36, vlan: 108}
+  hqa-ws{1657..1702}: {switch: hqa-as37, vlan: 108}
+  hqa-ws{1703..1748}: {switch: hqa-as38, vlan: 108}
+  hqa-ws{1749..1794}: {switch: hqa-as39, vlan: 108}
+  hqa-ws{1795..1840}: {switch: hqa-as40, vlan: 108}
+  hqa-ws{1841..1886}: {switch: hqa-as41, vlan: 109}
+  hqa-ws{1887..1932}: {switch: hqa-as42, vlan: 109}
+  hqa-ws{1933..1978}: {switch: hqa-as43, vlan: 109}
+  hqa-ws{1979..2024}: {switch: hqa-as44, vlan: 109}
+  hqa-ws{2025..2070}: {switch: hqa-as45, vlan: 109}
+  hqa-ws{2071..2116}: {switch: hqa-as46, vlan: 110}
+  hqa-ws{2117..2162}: {switch: hqa-as47, vlan: 110}
+  hqa-ws{2163..2208}: {switch: hqa-as48, vlan: 110}
+  hqa-ws{2209..2254}: {switch: hqa-as49, vlan: 110}
+  hqa-ws{2255..2300}: {switch: hqa-as50, vlan: 110}
+
+  # ---- HQ Building B: engineering: workstations on DHCP ----
+  hqb-ws{0001..0046}: {switch: hqb-as01, vlan: 121}
+  hqb-ws{0047..0092}: {switch: hqb-as02, vlan: 121}
+  hqb-ws{0093..0138}: {switch: hqb-as03, vlan: 121}
+  hqb-ws{0139..0184}: {switch: hqb-as04, vlan: 121}
+  hqb-ws{0185..0230}: {switch: hqb-as05, vlan: 121}
+  hqb-ws{0231..0276}: {switch: hqb-as06, vlan: 122}
+  hqb-ws{0277..0322}: {switch: hqb-as07, vlan: 122}
+  hqb-ws{0323..0368}: {switch: hqb-as08, vlan: 122}
+  hqb-ws{0369..0414}: {switch: hqb-as09, vlan: 122}
+  hqb-ws{0415..0460}: {switch: hqb-as10, vlan: 122}
+  hqb-ws{0461..0506}: {switch: hqb-as11, vlan: 123}
+  hqb-ws{0507..0552}: {switch: hqb-as12, vlan: 123}
+  hqb-ws{0553..0598}: {switch: hqb-as13, vlan: 123}
+  hqb-ws{0599..0644}: {switch: hqb-as14, vlan: 123}
+  hqb-ws{0645..0690}: {switch: hqb-as15, vlan: 123}
+  hqb-ws{0691..0736}: {switch: hqb-as16, vlan: 124}
+  hqb-ws{0737..0782}: {switch: hqb-as17, vlan: 124}
+  hqb-ws{0783..0828}: {switch: hqb-as18, vlan: 124}
+  hqb-ws{0829..0874}: {switch: hqb-as19, vlan: 124}
+  hqb-ws{0875..0920}: {switch: hqb-as20, vlan: 124}
+  hqb-ws{0921..0966}: {switch: hqb-as21, vlan: 125}
+  hqb-ws{0967..1012}: {switch: hqb-as22, vlan: 125}
+  hqb-ws{1013..1058}: {switch: hqb-as23, vlan: 125}
+  hqb-ws{1059..1104}: {switch: hqb-as24, vlan: 125}
+  hqb-ws{1105..1150}: {switch: hqb-as25, vlan: 125}
+  hqb-ws{1151..1196}: {switch: hqb-as26, vlan: 126}
+  hqb-ws{1197..1242}: {switch: hqb-as27, vlan: 126}
+  hqb-ws{1243..1288}: {switch: hqb-as28, vlan: 126}
+  hqb-ws{1289..1334}: {switch: hqb-as29, vlan: 126}
+  hqb-ws{1335..1380}: {switch: hqb-as30, vlan: 126}
+  hqb-ws{1381..1426}: {switch: hqb-as31, vlan: 127}
+  hqb-ws{1427..1472}: {switch: hqb-as32, vlan: 127}
+  hqb-ws{1473..1518}: {switch: hqb-as33, vlan: 127}
+  hqb-ws{1519..1564}: {switch: hqb-as34, vlan: 127}
+  hqb-ws{1565..1610}: {switch: hqb-as35, vlan: 127}
+  hqb-ws{1611..1656}: {switch: hqb-as36, vlan: 128}
+  hqb-ws{1657..1702}: {switch: hqb-as37, vlan: 128}
+  hqb-ws{1703..1748}: {switch: hqb-as38, vlan: 128}
+  hqb-ws{1749..1794}: {switch: hqb-as39, vlan: 128}
+  hqb-ws{1795..1840}: {switch: hqb-as40, vlan: 128}
+
+  # ---- HQ Building C: operations and support center: workstations on DHCP ----
+  hqc-ws{0001..0046}: {switch: hqc-as01, vlan: 141}
+  hqc-ws{0047..0092}: {switch: hqc-as02, vlan: 141}
+  hqc-ws{0093..0138}: {switch: hqc-as03, vlan: 141}
+  hqc-ws{0139..0184}: {switch: hqc-as04, vlan: 141}
+  hqc-ws{0185..0230}: {switch: hqc-as05, vlan: 141}
+  hqc-ws{0231..0276}: {switch: hqc-as06, vlan: 141}
+  hqc-ws{0277..0322}: {switch: hqc-as07, vlan: 142}
+  hqc-ws{0323..0368}: {switch: hqc-as08, vlan: 142}
+  hqc-ws{0369..0414}: {switch: hqc-as09, vlan: 142}
+  hqc-ws{0415..0460}: {switch: hqc-as10, vlan: 142}
+  hqc-ws{0461..0506}: {switch: hqc-as11, vlan: 142}
+  hqc-ws{0507..0552}: {switch: hqc-as12, vlan: 142}
+  hqc-ws{0553..0598}: {switch: hqc-as13, vlan: 143}
+  hqc-ws{0599..0644}: {switch: hqc-as14, vlan: 143}
+  hqc-ws{0645..0690}: {switch: hqc-as15, vlan: 143}
+  hqc-ws{0691..0736}: {switch: hqc-as16, vlan: 143}
+  hqc-ws{0737..0782}: {switch: hqc-as17, vlan: 143}
+  hqc-ws{0783..0828}: {switch: hqc-as18, vlan: 143}
+  hqc-ws{0829..0874}: {switch: hqc-as19, vlan: 144}
+  hqc-ws{0875..0920}: {switch: hqc-as20, vlan: 144}
+  hqc-ws{0921..0966}: {switch: hqc-as21, vlan: 144}
+  hqc-ws{0967..1012}: {switch: hqc-as22, vlan: 144}
+  hqc-ws{1013..1058}: {switch: hqc-as23, vlan: 144}
+  hqc-ws{1059..1104}: {switch: hqc-as24, vlan: 144}
+  hqc-ws{1105..1150}: {switch: hqc-as25, vlan: 145}
+  hqc-ws{1151..1196}: {switch: hqc-as26, vlan: 145}
+  hqc-ws{1197..1242}: {switch: hqc-as27, vlan: 145}
+  hqc-ws{1243..1288}: {switch: hqc-as28, vlan: 145}
+  hqc-ws{1289..1334}: {switch: hqc-as29, vlan: 145}
+  hqc-ws{1335..1380}: {switch: hqc-as30, vlan: 145}
+  hqc-ws{1381..1426}: {switch: hqc-as31, vlan: 146}
+  hqc-ws{1427..1472}: {switch: hqc-as32, vlan: 146}
+  hqc-ws{1473..1518}: {switch: hqc-as33, vlan: 146}
+  hqc-ws{1519..1564}: {switch: hqc-as34, vlan: 146}
+  hqc-ws{1565..1610}: {switch: hqc-as35, vlan: 146}
+  hqc-ws{1611..1656}: {switch: hqc-as36, vlan: 146}
+
+  # ---- HQ Building D: finance, HR and legal: workstations on DHCP ----
+  hqd-ws{0001..0046}: {switch: hqd-as01, vlan: 161}
+  hqd-ws{0047..0092}: {switch: hqd-as02, vlan: 161}
+  hqd-ws{0093..0138}: {switch: hqd-as03, vlan: 161}
+  hqd-ws{0139..0184}: {switch: hqd-as04, vlan: 161}
+  hqd-ws{0185..0230}: {switch: hqd-as05, vlan: 162}
+  hqd-ws{0231..0276}: {switch: hqd-as06, vlan: 162}
+  hqd-ws{0277..0322}: {switch: hqd-as07, vlan: 162}
+  hqd-ws{0323..0368}: {switch: hqd-as08, vlan: 162}
+  hqd-ws{0369..0414}: {switch: hqd-as09, vlan: 163}
+  hqd-ws{0415..0460}: {switch: hqd-as10, vlan: 163}
+  hqd-ws{0461..0506}: {switch: hqd-as11, vlan: 163}
+  hqd-ws{0507..0552}: {switch: hqd-as12, vlan: 163}
+  hqd-ws{0553..0598}: {switch: hqd-as13, vlan: 164}
+  hqd-ws{0599..0644}: {switch: hqd-as14, vlan: 164}
+  hqd-ws{0645..0690}: {switch: hqd-as15, vlan: 164}
+  hqd-ws{0691..0736}: {switch: hqd-as16, vlan: 164}
+  hqd-ws{0737..0782}: {switch: hqd-as17, vlan: 165}
+  hqd-ws{0783..0828}: {switch: hqd-as18, vlan: 165}
+  hqd-ws{0829..0874}: {switch: hqd-as19, vlan: 165}
+  hqd-ws{0875..0920}: {switch: hqd-as20, vlan: 165}
+  hqd-ws{0921..0966}: {switch: hqd-as21, vlan: 166}
+  hqd-ws{0967..1012}: {switch: hqd-as22, vlan: 166}
+  hqd-ws{1013..1058}: {switch: hqd-as23, vlan: 166}
+  hqd-ws{1059..1104}: {switch: hqd-as24, vlan: 166}
+
+  # ---- Chicago regional office ----
+  chi-srv-file01: {switch: chi-core01, vlan: 309, role: server, ip: 10.32.100.20}
+  chi-srv-print01: {switch: chi-core01, vlan: 309, role: server, ip: 10.32.100.21}
+  chi-ws{0001..0048}: {switch: chi-as01, vlan: 301}
+  chi-ws{0049..0096}: {switch: chi-as02, vlan: 301}
+  chi-ws{0097..0144}: {switch: chi-as03, vlan: 301}
+  chi-ws{0145..0192}: {switch: chi-as04, vlan: 301}
+  chi-ws{0193..0240}: {switch: chi-as05, vlan: 301}
+  chi-ws{0241..0288}: {switch: chi-as06, vlan: 302}
+  chi-ws{0289..0336}: {switch: chi-as07, vlan: 302}
+  chi-ws{0337..0384}: {switch: chi-as08, vlan: 302}
+  chi-ws{0385..0432}: {switch: chi-as09, vlan: 302}
+  chi-ws{0433..0480}: {switch: chi-as10, vlan: 302}
+  chi-ws{0481..0528}: {switch: chi-as11, vlan: 303}
+  chi-ws{0529..0576}: {switch: chi-as12, vlan: 303}
+  chi-ws{0577..0624}: {switch: chi-as13, vlan: 303}
+  chi-ws{0625..0672}: {switch: chi-as14, vlan: 303}
+  chi-ws{0673..0720}: {switch: chi-as15, vlan: 303}
+  chi-ws{0721..0768}: {switch: chi-as16, vlan: 304}
+  chi-ws{0769..0816}: {switch: chi-as17, vlan: 304}
+  chi-ws{0817..0864}: {switch: chi-as18, vlan: 304}
+  chi-ws{0865..0912}: {switch: chi-as19, vlan: 304}
+  chi-ws{0913..0960}: {switch: chi-as20, vlan: 304}
+
+  # ---- Atlanta regional office ----
+  atl-srv-file01: {switch: atl-core01, vlan: 319, role: server, ip: 10.33.100.20}
+  atl-srv-print01: {switch: atl-core01, vlan: 319, role: server, ip: 10.33.100.21}
+  atl-ws{0001..0048}: {switch: atl-as01, vlan: 311}
+  atl-ws{0049..0096}: {switch: atl-as02, vlan: 311}
+  atl-ws{0097..0144}: {switch: atl-as03, vlan: 311}
+  atl-ws{0145..0192}: {switch: atl-as04, vlan: 311}
+  atl-ws{0193..0240}: {switch: atl-as05, vlan: 311}
+  atl-ws{0241..0288}: {switch: atl-as06, vlan: 312}
+  atl-ws{0289..0336}: {switch: atl-as07, vlan: 312}
+  atl-ws{0337..0383}: {switch: atl-as08, vlan: 312}
+  atl-ws{0384..0430}: {switch: atl-as09, vlan: 312}
+  atl-ws{0431..0477}: {switch: atl-as10, vlan: 312}
+  atl-ws{0478..0524}: {switch: atl-as11, vlan: 313}
+  atl-ws{0525..0571}: {switch: atl-as12, vlan: 313}
+  atl-ws{0572..0618}: {switch: atl-as13, vlan: 313}
+  atl-ws{0619..0665}: {switch: atl-as14, vlan: 313}
+  atl-ws{0666..0712}: {switch: atl-as15, vlan: 313}
+
+  # ---- Dallas distribution center ----
+  dal-srv-file01: {switch: dal-core01, vlan: 329, role: server, ip: 10.34.100.20}
+  dal-srv-print01: {switch: dal-core01, vlan: 329, role: server, ip: 10.34.100.21}
+  dal-ws{0001..0047}: {switch: dal-as01, vlan: 321}
+  dal-ws{0048..0094}: {switch: dal-as02, vlan: 321}
+  dal-ws{0095..0141}: {switch: dal-as03, vlan: 321}
+  dal-ws{0142..0188}: {switch: dal-as04, vlan: 322}
+  dal-ws{0189..0235}: {switch: dal-as05, vlan: 322}
+  dal-ws{0236..0282}: {switch: dal-as06, vlan: 322}
+  dal-ws{0283..0329}: {switch: dal-as07, vlan: 323}
+  dal-ws{0330..0376}: {switch: dal-as08, vlan: 323}
+  dal-ws{0377..0423}: {switch: dal-as09, vlan: 323}
+
+  # ---- Seattle sales office ----
+  sea-srv-file01: {switch: sea-core01, vlan: 339, role: server, ip: 10.35.100.20}
+  sea-srv-print01: {switch: sea-core01, vlan: 339, role: server, ip: 10.35.100.21}
+  sea-ws{0001..0047}: {switch: sea-as01, vlan: 331}
+  sea-ws{0048..0094}: {switch: sea-as02, vlan: 331}
+  sea-ws{0095..0141}: {switch: sea-as03, vlan: 331}
+  sea-ws{0142..0188}: {switch: sea-as04, vlan: 332}
+  sea-ws{0189..0235}: {switch: sea-as05, vlan: 332}
+  sea-ws{0236..0282}: {switch: sea-as06, vlan: 332}
+
+  # ---- Boston sales office ----
+  bos-srv-file01: {switch: bos-core01, vlan: 349, role: server, ip: 10.36.100.20}
+  bos-srv-print01: {switch: bos-core01, vlan: 349, role: server, ip: 10.36.100.21}
+  bos-ws{0001..0047}: {switch: bos-as01, vlan: 341}
+  bos-ws{0048..0094}: {switch: bos-as02, vlan: 341}
+  bos-ws{0095..0141}: {switch: bos-as03, vlan: 342}
+  bos-ws{0142..0188}: {switch: bos-as04, vlan: 342}

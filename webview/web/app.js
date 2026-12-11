@@ -93,7 +93,7 @@ function render(json, fresh) {
   document.getElementById('stats').textContent = `${st.dev} switches/routers · ${st.host} machines · ${data.links.length} cables` +
     (data.links.some(l => !l.up) ? ` · ${data.links.filter(l => !l.up).length} down` : '');
   msg.style.display = data.nodes.length ? 'none' : 'flex';
-  msg.innerHTML = 'The network is empty.<br>Build one at the CHALKLINE prompt, e.g. <code>apply samples/afb/topology.yml</code>';
+  msg.innerHTML = 'The network is empty.<br>Build one at the CHALKLINE prompt, e.g. <code>apply samples/corp/topology.yml</code>';
 
   const ls = gLinks.selectAll('.link').data(links, l => l.source.id + '|' + l.sport + '|' + l.target.id);
   ls.exit().remove();

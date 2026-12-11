@@ -42,7 +42,7 @@ Run them before opening a pull request. See `tests/README.md` for how to add one
 ## Build a network from a file
 
 ```
-> apply samples/afb/topology.yml     # 100-device notional Air Force base network
+> apply samples/corp/topology.yml    # 10,000-device notional corporate network
 > webview                            # open http://localhost:7351/ to see it
 ```
 
