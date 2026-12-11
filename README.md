@@ -31,6 +31,14 @@ Useful for:
 At the `>` prompt, type `help` for the command list (also works inside a machine or device). See `guide.txt` for details.
 Machine data is written to `devices/<name>/` in the current directory. Machines share a base image in `images/` and store only their own changes.
 
+## Tests
+
+```sh
+tests/run.sh   # builds and runs the unit tests; exit code 0 = all passed
+```
+
+Run them before opening a pull request. See `tests/README.md` for how to add one.
+
 ## Build a network from a file
 
 ```
