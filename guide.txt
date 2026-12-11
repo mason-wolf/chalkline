@@ -221,8 +221,8 @@ Example: two VLANs and router-on-a-stick
                                    (if 7351 is taken it uses the next free one;
                                    updates live; webview 9000 = other port;
                                    webview --lan = viewable from other computers;
-                                   webview stop). The page loads D3 from the
-                                   internet.
+                                   webview stop). Works offline: D3 is
+                                   built in.
   import my.simnet                 run a file of commands, one per line, exactly
                                    as if you typed them (# starts a comment).
                                    It can go into devices: console sw01, enable,

@@ -1,16 +1,19 @@
 // A tiny HTTP server (one background thread) that draws the network in a browser.
-//   GET /               the page (page.h)
 //   GET /topology.json  switches, routers, machines and cables, read fresh from devices/
+//   GET /<file>         anything under webview/web/ ("/" is index.html), compiled into the app.
+// Set SIMNET_WEB=<dir> (e.g. webview/web) to serve those files from disk instead: edit, refresh, no rebuild.
 
 #include "webview.h"
-#include "page.h"
+#include "assets.h"
 #include "../domain/domain_commands.h"
 #include "../netsim/model.h"
 #include "../topo/topology.h"
 
 #include <arpa/inet.h>
 #include <atomic>
+#include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <netinet/in.h>
 #include <poll.h>
@@ -176,6 +179,37 @@ void reply(int fd, const std::string &status, const std::string &type, const std
     }
 }
 
+std::string mime(const std::string &path)
+{
+    const std::string ext = fs::path(path).extension().string();
+    if (ext == ".html") return "text/html; charset=utf-8";
+    if (ext == ".js") return "text/javascript; charset=utf-8";
+    if (ext == ".css") return "text/css; charset=utf-8";
+    if (ext == ".svg") return "image/svg+xml";
+    if (ext == ".json") return "application/json";
+    return "text/plain; charset=utf-8";
+}
+
+// A file from SIMNET_WEB if set, else the compiled-in copy. False if there is no such file.
+bool asset(const std::string &path, std::string &body)
+{
+    if (const char *dir = std::getenv("SIMNET_WEB"); dir && *dir)
+    {
+        if (path.find("..") != std::string::npos)
+            return false;
+        std::ifstream f(fs::path(dir) / path.substr(1), std::ios::binary);
+        if (!f)
+            return false;
+        body.assign(std::istreambuf_iterator<char>(f), {});
+        return true;
+    }
+    const auto it = ASSETS.find(path);
+    if (it == ASSETS.end())
+        return false;
+    body = it->second;
+    return true;
+}
+
 void serve_one(int fd)
 {
     char buf[2048];
@@ -192,8 +226,6 @@ void serve_one(int fd)
     path = path.substr(0, path.find('?'));
     if (method != "GET")
         reply(fd, "405 Method Not Allowed", "text/plain", "GET only\n");
-    else if (path == "/" || path == "/index.html")
-        reply(fd, "200 OK", "text/html; charset=utf-8", PAGE);
     else if (path == "/topology.json")
     {
         std::string body;
@@ -209,7 +241,15 @@ void serve_one(int fd)
         reply(fd, "200 OK", "application/json", body);
     }
     else
-        reply(fd, "404 Not Found", "text/plain", "not found\n");
+    {
+        if (path == "/")
+            path = "/index.html";
+        std::string body;
+        if (asset(path, body))
+            reply(fd, "200 OK", mime(path), body);
+        else
+            reply(fd, "404 Not Found", "text/plain", "not found\n");
+    }
 }
 
 void serve_loop(int fd)

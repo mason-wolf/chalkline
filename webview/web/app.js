@@ -1,38 +1,5 @@
-#pragma once
-// The web view page. D3 v7 comes from a CDN, so the browser needs internet access.
-
-namespace webview {
-
-inline const char *PAGE = R"HTML(<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>simnet</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<style>
-:root{--bg:#191919;--panel:#222;--line:#3a3a3a;--text:#e8e8e8;--muted:#9a9a9a;--down:#dc3c3d}
-*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px system-ui,sans-serif}
-header{position:fixed;top:0;left:0;right:0;height:44px;display:flex;align-items:center;gap:16px;padding:0 14px;background:var(--panel);border-bottom:1px solid var(--line);z-index:2}
-header h1{font-size:15px;margin:0;font-weight:600}header .stats{color:var(--muted)}
-header label{margin-left:auto;color:var(--muted);cursor:pointer}header input[type=search]{background:#111;border:1px solid var(--line);color:var(--text);padding:4px 8px;border-radius:4px;width:170px}
-#legend{position:fixed;top:56px;left:12px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;z-index:2;max-height:calc(100% - 70px);overflow:auto}
-#legend h2{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:8px 0 6px}#legend h2:first-child{margin-top:0}
-#legend div{display:flex;align-items:center;gap:8px;margin:3px 0;white-space:nowrap}#legend .sub{color:var(--muted)}
-.sw{width:12px;height:12px;border-radius:50%;flex:none}
-svg{position:fixed;top:44px;left:0;width:100%;height:calc(100% - 44px)}
-.link{fill:none;stroke:#6b6b6b}.link.trunk{stroke:#b8b8b8;stroke-width:3}.link.routed{stroke:#b8b8b8;stroke-width:2;stroke-dasharray:6 3}
-.link.access{stroke-width:1;stroke-opacity:.55}.link.down{stroke:var(--down);stroke-dasharray:3 3;stroke-opacity:1}
-.node text{fill:var(--text);font-size:11px;paint-order:stroke;stroke:var(--bg);stroke-width:3px;pointer-events:none}
-.node .host-label{font-size:8px;fill:var(--muted);display:none}svg.zoomed .node .host-label{display:block}
-.node.dim,.link.dim{opacity:.12}.node.hit circle,.node.hit rect,.node.hit path{stroke:#fff;stroke-width:2.5}
-#tip{position:fixed;pointer-events:none;background:#000d;border:1px solid var(--line);border-radius:5px;padding:7px 9px;line-height:1.45;display:none;z-index:3;max-width:320px}
-#tip b{font-size:13px}#tip .k{color:var(--muted)}
-#msg{position:fixed;inset:44px 0 0 0;display:none;align-items:center;justify-content:center;color:var(--muted);font-size:15px;text-align:center;line-height:1.6}
-</style></head><body>
-<header><h1 id="title">simnet</h1><span class="stats" id="stats"></span>
-<input type="search" id="find" placeholder="find a name or IP"><label><input type="checkbox" id="showhosts" checked> machines</label></header>
-<div id="legend"></div><div id="tip"></div><div id="msg"></div><svg id="svg"></svg>
-<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
-<script>
 const msg = document.getElementById('msg');
-if (!window.d3) { msg.style.display='flex'; msg.innerHTML='Could not load D3 from cdn.jsdelivr.net.<br>The web view needs internet access in the browser.'; throw 0; }
+if (!window.d3) { msg.style.display='flex'; msg.textContent='Could not load vendor/d3.min.js.'; throw 0; }
 // Dark-surface categorical slots, fixed order by VLAN number; past 8 VLANs fold to gray.
 const SLOTS = ['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#0aac23','#9887ef','#eb6263'], OTHER = '#8a8a8a';
 const svg = d3.select('#svg'), root = svg.append('g'), gLinks = root.append('g'), gNodes = root.append('g');
@@ -203,6 +170,3 @@ function fit(nodes) {
   svg.call(zoom.transform, d3.zoomIdentity.translate(L + W/2 - k*(x0 + x1)/2, H/2 - k*(y0 + y1)/2).scale(k));
 }
 poll();
-</script></body></html>)HTML";
-
-} // namespace webview
