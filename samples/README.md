@@ -19,7 +19,7 @@ Two ways to build it, both giving the same network:
 > import samples/afb/build.simnet     # the long way: every command, as typed
 ```
 
-Then `webview` and open http://localhost:8080/.
+Then `webview` and open http://localhost:7351/.
 
 `build.simnet` was made with `apply samples/afb/topology.yml --export samples/afb/build.simnet`, so if you change the topology, re-run that to refresh it.
 

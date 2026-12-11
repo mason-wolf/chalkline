@@ -7,7 +7,7 @@
 # base network: boundary router -> core -> building access switches.
 #
 #   apply samples/afb/topology.yml     build it
-#   webview                            look at it (http://localhost:8080/)
+#   webview                            look at it (http://localhost:7351/)
 
 name: Notional AFB base network
 domain: afb.local

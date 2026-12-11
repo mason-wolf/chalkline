@@ -35,7 +35,7 @@ Machine data is written to `devices/<name>/` in the current directory. Machines 
 
 ```
 > apply samples/afb/topology.yml     # 100-device notional Air Force base network
-> webview                            # open http://localhost:8080/ to see it
+> webview                            # open http://localhost:7351/ to see it
 ```
 
 `apply` builds the network described in a `topology.yml`. `import` runs a file of commands as if you typed them, and `apply <file> --export <script>` turns a topology into such a file. See `samples/README.md` and section 6 of `guide.txt`.

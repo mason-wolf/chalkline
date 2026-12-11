@@ -228,7 +228,11 @@ void serve_loop(int fd)
     close(fd);
 }
 
-void start(int port, bool lan)
+// Uncommon on purpose: 8080/8000/3000 are usually taken by something else.
+constexpr int default_port = 7351;
+
+// quiet: don't print the failure (used while hunting for a free port)
+bool start(int port, bool lan, bool quiet = false)
 {
     const int fd = socket(AF_INET, SOCK_STREAM, 0);
     const int yes = 1;
@@ -239,10 +243,11 @@ void start(int port, bool lan)
     addr.sin_addr.s_addr = htonl(lan ? INADDR_ANY : INADDR_LOOPBACK);
     if (fd < 0 || bind(fd, reinterpret_cast<sockaddr *>(&addr), sizeof addr) != 0 || listen(fd, 16) != 0)
     {
-        std::cout << "webview: can't listen on port " << port << " (in use? try: webview " << port + 1 << ")\n";
+        if (!quiet)
+            std::cout << "webview: can't listen on port " << port << " (in use? try: webview " << port + 1 << ")\n";
         if (fd >= 0)
             close(fd);
-        return;
+        return false;
     }
     netsim::models(); // build the model table here, not on the server thread
     running = true;
@@ -254,6 +259,7 @@ void start(int port, bool lan)
     std::cout << "webview running: " << url << "  (it updates live; stop it with: webview stop)\n";
     if (!lan)
         std::cout << "only this computer can open it; to view it from another one: webview " << port << " --lan\n";
+    return true;
 }
 
 } // namespace
@@ -275,8 +281,8 @@ bool handle_top_level(const std::string &input)
         }
         return true;
     }
-    int port = 8080;
-    bool lan = false;
+    int port = default_port;
+    bool lan = false, port_given = false;
     bool ok = w.size() <= 3;
     for (size_t i = 1; i < w.size() && ok; ++i)
     {
@@ -288,6 +294,7 @@ bool handle_top_level(const std::string &input)
             {
                 size_t used = 0;
                 port = std::stoi(w[i], &used);
+                port_given = true;
                 ok = used == w[i].size() && port > 0 && port < 65536;
             }
             catch (...)
@@ -298,7 +305,7 @@ bool handle_top_level(const std::string &input)
     }
     if (!ok)
     {
-        std::cout << "usage: webview [port] [--lan]   (default port 8080, this computer only)\n       webview stop\n";
+        std::cout << "usage: webview [port] [--lan]   (default port " << default_port << ", this computer only)\n       webview stop\n";
         return true;
     }
     if (running)
@@ -306,7 +313,17 @@ bool handle_top_level(const std::string &input)
         std::cout << "webview is already running: " << url << "  (webview stop first to change it)\n";
         return true;
     }
-    start(port, lan);
+    if (port_given)
+        start(port, lan);
+    else
+    {
+        // default port busy? quietly try the next few before giving up
+        int p = port;
+        while (p < port + 10 && !start(p, lan, true))
+            ++p;
+        if (p == port + 10)
+            std::cout << "webview: ports " << port << "-" << port + 9 << " are all in use; pick one: webview <port>\n";
+    }
     return true;
 }
 
