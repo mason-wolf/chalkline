@@ -1,3 +1,4 @@
 devices/
 app
 images/
+webview/assets.gen.cpp

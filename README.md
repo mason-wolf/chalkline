@@ -39,3 +39,15 @@ Machine data is written to `devices/<name>/` in the current directory. Machines 
 ```
 
 `apply` builds the network described in a `topology.yml`. `import` runs a file of commands as if you typed them, and `apply <file> --export <script>` turns a topology into such a file. See `samples/README.md` and section 6 of `guide.txt`.
+
+## Working on the web view
+
+The page lives in `webview/web/` as normal files: `index.html`, `style.css`, `app.js`, and a local copy of D3 in `vendor/` (so it works without internet). `build.sh` compiles everything in that folder into `app`, so the binary is still self-contained. Any file you add there is served at the same path (`webview/web/foo.js` → `/foo.js`) with no code change. Text files only for now (html, js, css, svg, json).
+
+To edit without rebuilding, point the server at the folder and just refresh the browser:
+
+```
+SIMNET_WEB=webview/web ./app
+```
+
+The data comes from `GET /topology.json`, built fresh from `devices/` on each request in `webview/webview.cpp`.
