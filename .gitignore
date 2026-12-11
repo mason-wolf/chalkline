@@ -4,3 +4,4 @@ chalkline
 chalkline.exe
 images/
 webview/assets.gen.cpp
+build/
