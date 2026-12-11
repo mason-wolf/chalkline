@@ -1,4 +1,5 @@
 #include "sim_agent.h"
+#include "fs/vfs.h"
 #include "fs/fs_commands.h"
 #include "registry/reg_commands.h"
 #include "network/net_commands.h"
@@ -23,7 +24,7 @@ static std::string machine_root(const std::string &machine_name)
 
 void SimAgent::login(const std::string &machine_name)
 {
-    if (!fs::exists(machine_root(machine_name)))
+    if (!vfs::exists(machine_root(machine_name)))
     {
         std::cout << "Machine '" << machine_name << "' does not exist.\n";
         return;
@@ -126,7 +127,7 @@ void SimAgent::login(const std::string &machine_name)
 
         if (input == "systeminfo")
         {
-            std::ifstream file(machine_root(machine_name) + "/systeminfo.txt");
+            std::ifstream file(vfs::read_path(machine_root(machine_name) + "/systeminfo.txt"));
             if (file.is_open())
             {
                 std::string line;

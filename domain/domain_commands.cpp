@@ -1,4 +1,5 @@
 #include "domain_commands.h"
+#include "../fs/vfs.h"
 #include "../events/handle_get_security_events.h"
 
 #include <algorithm>
@@ -49,7 +50,7 @@ std::string trim(const std::string &s)
 std::vector<std::string> read_lines(const std::string &path)
 {
     std::vector<std::string> lines;
-    std::ifstream file(path);
+    std::ifstream file(vfs::read_path(path));
     std::string line;
     while (std::getline(file, line))
     {
@@ -62,7 +63,7 @@ std::vector<std::string> read_lines(const std::string &path)
 
 void write_lines(const std::string &path, const std::vector<std::string> &lines)
 {
-    std::ofstream file(path, std::ios::trunc);
+    std::ofstream file(vfs::write_path(path), std::ios::trunc);
     for (const auto &line : lines)
         file << line << "\n";
 }
@@ -70,7 +71,7 @@ void write_lines(const std::string &path, const std::vector<std::string> &lines)
 // Replaces every line that starts with `prefix` (after leading spaces) with `replacement`.
 void replace_line(const std::string &path, const std::string &prefix, const std::string &replacement)
 {
-    if (!fs::exists(path))
+    if (!vfs::exists(path))
         return;
     auto lines = read_lines(path);
     for (auto &line : lines)
@@ -84,7 +85,7 @@ void replace_line(const std::string &path, const std::string &prefix, const std:
 // Replaces `from` with `to` everywhere in a file.
 void replace_text(const std::string &path, const std::string &from, const std::string &to)
 {
-    if (!fs::exists(path))
+    if (!vfs::exists(path))
         return;
     auto lines = read_lines(path);
     for (auto &line : lines)
@@ -193,7 +194,7 @@ std::string machine_os(const std::string &machine_name)
 void log_computer_account_event(const std::string &dc, const std::string &domain,
                                 const std::string &computer, bool created)
 {
-    std::ofstream file(machine_root(dc) + "/security_events.txt", std::ios::app);
+    std::ofstream file(vfs::write_path(machine_root(dc) + "/security_events.txt"), std::ios::app);
     if (!file.is_open())
         return;
     const std::string nb = netbios_name(domain);
@@ -297,14 +298,54 @@ std::string machine_domain(const std::string &machine_name)
     return read_key(machine_name, "domain");
 }
 
+namespace {
+
+// devices/.domains maps each domain to its DC ("lab.local=dc01"), so joins don't
+// have to open every machine to find the DC.
+const std::string DOMAIN_INDEX = "devices/.domains";
+
+void set_domain_index(const std::string &domain, const std::string &dc)
+{
+    std::vector<std::string> lines;
+    for (const auto &line : read_lines(DOMAIN_INDEX))
+        if (lower(line.substr(0, line.find('='))) != lower(domain) && !line.empty())
+            lines.push_back(line);
+    if (!dc.empty())
+        lines.push_back(lower(domain) + "=" + dc);
+    write_lines(DOMAIN_INDEX, lines);
+}
+
+bool is_dc_of(const std::string &name, const std::string &domain)
+{
+    return !name.empty() && fs::exists(machine_root(name)) && machine_role(name) == "dc" &&
+           lower(machine_domain(name)) == lower(domain);
+}
+
+} // namespace
+
 std::string find_dc_for_domain(const std::string &domain)
 {
+    for (const auto &line : read_lines(DOMAIN_INDEX))
+    {
+        const size_t eq = line.find('=');
+        if (eq != std::string::npos && line.substr(0, eq) == lower(domain) && is_dc_of(line.substr(eq + 1), domain))
+            return line.substr(eq + 1);
+    }
+    // Not in the index (or stale, e.g. devices/ from an older version): scan, then remember.
     for (const auto &name : all_machines())
     {
-        if (machine_role(name) == "dc" && lower(machine_domain(name)) == lower(domain))
+        if (is_dc_of(name, domain))
+        {
+            set_domain_index(domain, name);
             return name;
+        }
     }
     return "";
+}
+
+void forget_domain(const std::string &domain)
+{
+    set_domain_index(domain, "");
 }
 
 void promote_to_dc(const std::string &machine_name, const std::string &domain)
@@ -314,7 +355,8 @@ void promote_to_dc(const std::string &machine_name, const std::string &domain)
     const std::string os = "Microsoft Windows Server 2022 Datacenter";
 
     write_domain_state(machine_name, "dc", domain, machine_name);
-    fs::create_directories(root + "/ad");
+    set_domain_index(domain, machine_name);
+    vfs::create_directories(root + "/ad");
     write_computers(machine_name, {{upper(machine_name), os, current_windows_time_string()}});
 
     // systeminfo
@@ -332,7 +374,7 @@ void promote_to_dc(const std::string &machine_name, const std::string &domain)
     replace_text(root + "/netstat.txt", "192.168.10.10", DC_IP);
     replace_text(root + "/arp.txt", "Interface: 192.168.10.10", "Interface: " + DC_IP);
     {
-        std::ofstream ns(root + "/netstat.txt", std::ios::app);
+        std::ofstream ns(vfs::write_path(root + "/netstat.txt"), std::ios::app);
         ns << "TCP  0.0.0.0:53             0.0.0.0:0              LISTENING       2860\n";
         ns << "TCP  0.0.0.0:88             0.0.0.0:0              LISTENING       728\n";
         ns << "TCP  0.0.0.0:389            0.0.0.0:0              LISTENING       728\n";
@@ -350,7 +392,7 @@ void promote_to_dc(const std::string &machine_name, const std::string &domain)
 
     // AD services and processes
     {
-        std::ofstream sc(root + "/services/sc_query.txt", std::ios::app);
+        std::ofstream sc(vfs::write_path(root + "/services/sc_query.txt"), std::ios::app);
         const std::vector<std::pair<std::string, std::string>> ad_services = {
             {"ADWS", "Active Directory Web Services"},
             {"DFSR", "DFS Replication"},
@@ -374,16 +416,16 @@ void promote_to_dc(const std::string &machine_name, const std::string &domain)
         }
     }
     {
-        std::ofstream tl(root + "/C/Windows/System32/tasklist.txt", std::ios::app);
+        std::ofstream tl(vfs::write_path(root + "/C/Windows/System32/tasklist.txt"), std::ios::app);
         tl << "dns.exe,2860,Services,0,41,208 K\n";
         tl << "dfsrs.exe,2904,Services,0,22,716 K\n";
         tl << "ismserv.exe,2948,Services,0,6,104 K\n";
         tl << "Microsoft.ActiveDirectory.WebServices.exe,3012,Services,0,48,320 K\n";
     }
-    fs::create_directories(root + "/C/Windows/NTDS");
-    fs::create_directories(root + "/C/Windows/SYSVOL/domain/Policies");
-    fs::create_directories(root + "/C/Windows/SYSVOL/domain/scripts");
-    { std::ofstream(root + "/C/Windows/NTDS/ntds.dit"); }
+    vfs::create_directories(root + "/C/Windows/NTDS");
+    vfs::create_directories(root + "/C/Windows/SYSVOL/domain/Policies");
+    vfs::create_directories(root + "/C/Windows/SYSVOL/domain/scripts");
+    { std::ofstream(vfs::write_path(root + "/C/Windows/NTDS/ntds.dit")); }
 
     std::cout << "domain controller '" << machine_name << "' created for domain " << domain
               << " (" << nb << ")\n";
@@ -392,7 +434,7 @@ void promote_to_dc(const std::string &machine_name, const std::string &domain)
 bool join_domain(const std::string &machine_name, const std::string &domain)
 {
     const std::string root = machine_root(machine_name);
-    if (!fs::exists(root))
+    if (!vfs::exists(root))
     {
         std::cout << "machine '" << machine_name << "' does not exist\n";
         return false;
@@ -418,9 +460,11 @@ bool join_domain(const std::string &machine_name, const std::string &domain)
     }
     const std::string real_domain = machine_domain(dc); // keep the DC's spelling
 
-    auto computers = read_computers(dc);
-    computers.push_back({upper(machine_name), machine_os(machine_name), current_windows_time_string()});
-    write_computers(dc, computers);
+    {
+        // Append instead of rewriting the whole list, so joins stay fast in big domains.
+        std::ofstream file(vfs::write_path(computers_path(dc)), std::ios::app);
+        file << upper(machine_name) << "," << machine_os(machine_name) << "," << current_windows_time_string() << "\n";
+    }
     log_computer_account_event(dc, real_domain, machine_name, true);
 
     write_domain_state(machine_name, "member", real_domain, dc);
@@ -449,7 +493,7 @@ bool leave_domain(const std::string &machine_name)
     const std::string domain = machine_domain(machine_name);
     const std::string dc = read_key(machine_name, "dc");
 
-    if (fs::exists(machine_root(dc)))
+    if (vfs::exists(machine_root(dc)))
     {
         auto computers = read_computers(dc);
         computers.erase(std::remove_if(computers.begin(), computers.end(),
@@ -459,7 +503,7 @@ bool leave_domain(const std::string &machine_name)
         log_computer_account_event(dc, domain, machine_name, false);
     }
 
-    fs::remove(root + "/domain.txt");
+    vfs::remove(root + "/domain.txt");
     replace_line(root + "/systeminfo.txt", "Domain:", "Domain:                   WORKGROUP");
     replace_line(root + "/systeminfo.txt", "Logon Server:", "Logon Server:             \\\\" + upper(machine_name));
     replace_line(root + "/ipconfig.txt", "Connection-specific DNS Suffix", "   Connection-specific DNS Suffix  . : lab.local");

@@ -1,4 +1,5 @@
 #include "process_commands.h"
+#include "../fs/vfs.h"
 
 #include <fstream>
 #include <iostream>
@@ -55,7 +56,7 @@ static bool is_pid_only(const std::string &value)
 
 void handle_tasklist(const std::string &machine_name)
 {
-    std::ifstream file(machine_root(machine_name) + "/C/Windows/System32/tasklist.txt");
+    std::ifstream file(vfs::read_path(machine_root(machine_name) + "/C/Windows/System32/tasklist.txt"));
     if (!file.is_open())
     {
         std::cout << "ERROR: Unable to retrieve process information.\n";
@@ -123,7 +124,7 @@ void handle_taskkill(const std::string &machine_name, const std::string &input)
     }
 
     std::string path = machine_root(machine_name) + "/C/Windows/System32/tasklist.txt";
-    if (!fs::exists(path))
+    if (!vfs::exists(path))
     {
         std::cout << "ERROR: The process " << target << " could not be terminated.\n";
         return;
@@ -266,7 +267,7 @@ void handle_taskkill(const std::string &machine_name, const std::string &input)
         return;
     }
 
-    std::ifstream in_file(path);
+    std::ifstream in_file(vfs::read_path(path));
     std::vector<std::string> lines;
     std::string line;
 
@@ -315,7 +316,7 @@ void handle_taskkill(const std::string &machine_name, const std::string &input)
         return;
     }
 
-    std::ofstream out_file(path, std::ios::trunc);
+    std::ofstream out_file(vfs::write_path(path), std::ios::trunc);
     if (!out_file.is_open())
     {
         std::cout << "ERROR: Access is denied.\n";

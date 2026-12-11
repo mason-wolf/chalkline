@@ -1,4 +1,5 @@
 #include "tasks_commands.h"
+#include "../fs/vfs.h"
 
 #include <cctype>
 #include <chrono>
@@ -126,7 +127,7 @@ static std::string format_task_line(const std::string &task_name, const std::str
 static bool task_exists_in_file(const std::string &machine_name, const std::string &task_name)
 {
     const std::string path = task_file_path(machine_name);
-    std::ifstream file(path);
+    std::ifstream file(vfs::read_path(path));
     if (!file.is_open())
         return false;
 
@@ -147,7 +148,7 @@ static bool task_exists_in_file(const std::string &machine_name, const std::stri
 static void append_task_event_log(const std::string &machine_name, const std::string &task_name, const std::string &command)
 {
     const std::string log_path = machine_root(machine_name) + "/security_events.txt";
-    std::ofstream file(log_path, std::ios::app);
+    std::ofstream file(vfs::write_path(log_path), std::ios::app);
     if (!file.is_open())
         return;
 
@@ -169,7 +170,7 @@ static void append_task_event_log(const std::string &machine_name, const std::st
 static void append_new_task_to_file(const std::string &machine_name, const std::string &task_name, const std::string &command)
 {
     const std::string path = task_file_path(machine_name);
-    std::ofstream file(path, std::ios::app);
+    std::ofstream file(vfs::write_path(path), std::ios::app);
     if (!file.is_open())
         return;
 
@@ -178,12 +179,11 @@ static void append_new_task_to_file(const std::string &machine_name, const std::
     (void)command;
 }
 
-void scaffold_tasks(const std::string &machine_name)
+void scaffold_tasks(const std::string &root)
 {
-    const std::string root = machine_root(machine_name);
-    fs::create_directories(root + "/tasks");
+    vfs::create_directories(root + "/tasks");
 
-    std::ofstream file(root + "/tasks/schtasks.txt");
+    std::ofstream file(vfs::write_path(root + "/tasks/schtasks.txt"));
     if (!file.is_open())
         return;
 
@@ -260,7 +260,7 @@ static std::string extract_process_name(const std::string &command_line)
 static void append_process_event_log(const std::string &machine_name, const std::string &command_line)
 {
     const std::string log_path = machine_root(machine_name) + "/security_events.txt";
-    std::ofstream file(log_path, std::ios::app);
+    std::ofstream file(vfs::write_path(log_path), std::ios::app);
     if (!file.is_open())
         return;
 
@@ -300,7 +300,7 @@ static void append_process_event_log(const std::string &machine_name, const std:
 static std::vector<std::pair<std::string, std::string>> load_task_store(const std::string &machine_name)
 {
     const std::string path = task_file_path(machine_name);
-    std::ifstream file(path);
+    std::ifstream file(vfs::read_path(path));
     std::vector<std::pair<std::string, std::string>> tasks;
     if (!file.is_open())
         return tasks;
@@ -330,7 +330,7 @@ static std::vector<std::pair<std::string, std::string>> load_task_store(const st
 static std::string find_task_command(const std::string &machine_name, const std::string &task_name)
 {
     const std::string path = task_file_path(machine_name);
-    std::ifstream file(path);
+    std::ifstream file(vfs::read_path(path));
     if (!file.is_open())
         return "";
 
@@ -472,7 +472,7 @@ void handle_schtasks(const std::string &machine_name, const std::string &input)
         }
     }
 
-    std::ifstream file(task_file);
+    std::ifstream file(vfs::read_path(task_file));
     if (!file.is_open())
     {
         std::cout << "ERROR: Unable to retrieve task information.\n";

@@ -1,4 +1,5 @@
 #include "handle_get_security_events.h"
+#include "../fs/vfs.h"
 
 #include <ctime>
 #include <filesystem>
@@ -201,7 +202,7 @@ struct LoggedSecurityEvent {
 std::vector<LoggedSecurityEvent> read_security_log_events(const std::string &machine_name)
 {
     const std::string path = security_log_path(machine_name);
-    std::ifstream file(path);
+    std::ifstream file(vfs::read_path(path));
     if (!file.is_open())
     {
         std::vector<LoggedSecurityEvent> events;
@@ -256,7 +257,7 @@ std::vector<LoggedSecurityEvent> read_security_log_events(const std::string &mac
 void log_command_security_event(const std::string &machine_name, const std::string &process_name, const std::string &command_line)
 {
     const std::string path = security_log_path(machine_name);
-    std::ofstream file(path, std::ios::app);
+    std::ofstream file(vfs::write_path(path), std::ios::app);
     if (!file.is_open())
         return;
 
@@ -267,7 +268,7 @@ void log_command_security_event(const std::string &machine_name, const std::stri
 void handle_get_security_event_filter_by_id(const std::string &machine_name, int event_id, int max_events)
 {
     const std::string path = security_log_path(machine_name);
-    std::ifstream file(path);
+    std::ifstream file(vfs::read_path(path));
     if (!file.is_open())
     {
         std::cout << "No events were found to match the specified selection.\n";
@@ -314,7 +315,7 @@ void handle_get_security_event_filter_by_id(const std::string &machine_name, int
 void handle_get_security_event_filter_by_id(const std::string &machine_name, int event_id, int max_events, bool select_last_one)
 {
     const std::string path = security_log_path(machine_name);
-    std::ifstream file(path);
+    std::ifstream file(vfs::read_path(path));
     if (!file.is_open())
     {
         std::cout << "No events were found to match the specified selection.\n";

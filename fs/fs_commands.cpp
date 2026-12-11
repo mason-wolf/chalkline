@@ -1,10 +1,12 @@
 #include "fs_commands.h"
+#include "vfs.h"
 #include <chrono>
 #include <cctype>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <stdexcept>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -114,36 +116,26 @@ static std::string strip_quotes(const std::string &value)
     return result;
 }
 
-static std::vector<std::string> collect_matches_recursive(const fs::path &base, const std::string &filename)
+static std::vector<std::string> collect_matches_recursive(const std::string &base, const std::string &filename)
 {
     std::vector<std::string> matches;
-    std::error_code ec;
 
-    std::function<void(const fs::path &)> walk = [&](const fs::path &path)
+    std::function<void(const std::string &)> walk = [&](const std::string &path)
     {
-        if (!fs::exists(path, ec))
-            return;
-
-        for (const auto &entry : fs::directory_iterator(path, ec))
+        for (const auto &entry : vfs::list(path))
         {
-            if (ec)
-                break;
-
-            const fs::path current = entry.path();
-            if (fs::is_directory(current, ec))
-            {
+            const std::string current = path + "/" + entry.name;
+            if (entry.is_dir)
                 walk(current);
-                continue;
-            }
-
-            if (current.filename().string() == filename)
-            {
-                matches.push_back(current.string());
-            }
+            else if (entry.name == filename)
+                matches.push_back(current);
         }
     };
 
-    walk(base);
+    std::string root = base;
+    while (root.size() > 1 && root.back() == '/')
+        root.pop_back();
+    walk(root);
     return matches;
 }
 
@@ -165,29 +157,26 @@ void handle_move(const std::string &machine_name, const std::string &current_dir
     std::string from_path = resolve_windows_path(machine_name, current_dir, source);
     std::string to_path = resolve_windows_path(machine_name, current_dir, destination);
 
-    if (!fs::exists(from_path))
+    if (!vfs::exists(from_path))
     {
         std::cout << "The system cannot find the file specified.\n";
         return;
     }
 
-    std::error_code ec;
-    fs::path target_path(to_path);
-    if (fs::exists(target_path) && fs::is_directory(target_path))
+    if (vfs::is_directory(to_path))
     {
         std::string leaf = fs::path(from_path).filename().string();
-        to_path = (target_path / leaf).string();
+        to_path = (fs::path(to_path) / leaf).string();
     }
 
     fs::path parent = fs::path(to_path).parent_path();
-    if (!parent.empty() && !fs::exists(parent))
+    if (!parent.empty() && !vfs::exists(parent.string()))
     {
         std::cout << "The system cannot find the path specified.\n";
         return;
     }
 
-    fs::rename(from_path, to_path, ec);
-    if (ec)
+    if (!vfs::rename(from_path, to_path))
     {
         std::cout << "The system cannot find the path specified.\n";
     }
@@ -211,21 +200,19 @@ void handle_rename(const std::string &machine_name, const std::string &current_d
     std::string from_path = resolve_windows_path(machine_name, current_dir, source);
     std::string to_path = resolve_windows_path(machine_name, current_dir, destination);
 
-    if (!fs::exists(from_path))
+    if (!vfs::exists(from_path))
     {
         std::cout << "The system cannot find the file specified.\n";
         return;
     }
 
-    if (fs::exists(to_path))
+    if (vfs::exists(to_path))
     {
         std::cout << "A duplicate file name exists, or the file cannot be found.\n";
         return;
     }
 
-    std::error_code ec;
-    fs::rename(from_path, to_path, ec);
-    if (ec)
+    if (!vfs::rename(from_path, to_path))
     {
         std::cout << "The system cannot find the path specified.\n";
     }
@@ -248,25 +235,25 @@ void handle_list_directory(const std::string &machine_name, const std::string &c
 
     try
     {
+        if (!vfs::is_directory(real_path))
+            throw std::runtime_error("not found");
         bool has_entries = false;
-        for (const auto &entry : fs::directory_iterator(real_path))
+        for (const auto &entry : vfs::list(real_path))
         {
             has_entries = true;
             std::time_t now = std::time(nullptr);
             std::tm *local = std::localtime(&now);
-            char time_buf[20];
+            char time_buf[32];
             std::strftime(time_buf, sizeof(time_buf), "%m/%d/%Y  %I:%M %p", local);
 
-            std::string name = entry.path().filename().string();
-
-            if (entry.is_directory())
+            if (entry.is_dir)
             {
-                std::cout << time_buf << "    <DIR>          " << name << "\n";
+                std::cout << time_buf << "    <DIR>          " << entry.name << "\n";
             }
             else
             {
-                std::cout << time_buf << "            " << entry.file_size()
-                          << " " << name << "\n";
+                std::cout << time_buf << "            " << entry.size
+                          << " " << entry.name << "\n";
             }
         }
 
@@ -326,7 +313,7 @@ bool handle_change_directory(const std::string &machine_name, std::string &curre
         if (c == '\\') c = '/';
     real_path += win_path;
 
-    if (fs::exists(real_path) && fs::is_directory(real_path))
+    if (vfs::exists(real_path) && vfs::is_directory(real_path))
     {
         current_dir = new_dir;
         return true;
@@ -369,7 +356,7 @@ void handle_make_directory(const std::string &machine_name, const std::string &c
 
     try
     {
-        if (fs::create_directories(real_path))
+        if (vfs::create_directories(real_path))
         {
         }
         else
@@ -428,7 +415,7 @@ void handle_echo(const std::string &machine_name, const std::string &current_dir
 
     try
     {
-        std::ofstream file(real_path, append ? std::ios::app : std::ios::out);
+        std::ofstream file(vfs::write_path(real_path), append ? std::ios::app : std::ios::out);
         if (file.is_open())
         {
             file << text << "\n";
@@ -471,7 +458,7 @@ void handle_type(const std::string &machine_name, const std::string &current_dir
 
     try
     {
-        std::ifstream file(real_path);
+        std::ifstream file(vfs::read_path(real_path));
         if (!file.is_open())
         {
             std::cout << "The system cannot find the file " << filename << ".\n";

@@ -1,4 +1,5 @@
 #include "machine_manager.h"
+#include "fs/vfs.h"
 #include <cctype>
 #include <iostream>
 #include <filesystem>
@@ -10,8 +11,11 @@
 #include "domain/domain_commands.h"
 #include <iomanip>
 #include <sstream>
+#include <functional>
 
 namespace fs = std::filesystem;
+
+static const std::string WORKSTATION_IMAGE = "win11";
 
 static std::string machine_root(const std::string &machine_name)
 {
@@ -25,7 +29,7 @@ static std::string machine_root(const std::string &machine_name)
  */
 static bool is_valid_machine_name(const std::string &machine_name)
 {
-    if (machine_name.empty() || machine_name == "." || machine_name == "..")
+    if (machine_name.empty() || machine_name[0] == '.')
         return false;
     for (unsigned char c : machine_name)
     {
@@ -44,7 +48,7 @@ static bool require_valid_machine_name(const std::string &machine_name)
     return false;
 }
 
-void scaffold_services(const std::string &machine_name);
+void scaffold_services(const std::string &root);
 
 /**
  * Handles exit command.
@@ -74,28 +78,25 @@ bool handle_clear(const std::string &input)
 /**
  * Builds simulated file system.
  */
-void scaffold_fs(const std::string &machine_name)
+void scaffold_fs(const std::string &root)
 {
-    const std::string root = machine_root(machine_name);
-    fs::create_directories(root + "/C/Windows/System32");
-    fs::create_directories(root + "/C/Windows/System32/config");
-    fs::create_directories(root + "/C/Program Files");
-    fs::create_directories(root + "/C/Program Files (x86)");
-    fs::create_directories(root + "/C/Users/Administrator/Desktop");
-    fs::create_directories(root + "/C/Users/Administrator/Documents");
-    fs::create_directories(root + "/C/Users/Public");
-    fs::create_directories(root + "/C/PerfLogs");
-    fs::create_directories(root + "/C/Windows/Temp");
-    std::cout << "machine '" << machine_name << "' added\n";
+    vfs::create_directories(root + "/C/Windows/System32");
+    vfs::create_directories(root + "/C/Windows/System32/config");
+    vfs::create_directories(root + "/C/Program Files");
+    vfs::create_directories(root + "/C/Program Files (x86)");
+    vfs::create_directories(root + "/C/Users/Administrator/Desktop");
+    vfs::create_directories(root + "/C/Users/Administrator/Documents");
+    vfs::create_directories(root + "/C/Users/Public");
+    vfs::create_directories(root + "/C/PerfLogs");
+    vfs::create_directories(root + "/C/Windows/Temp");
 }
 
 /**
  * Builds simulated network configuration.
  */
-void scaffold_netconfig(const std::string &machine_name)
+void scaffold_netconfig(const std::string &root)
 {
-    const std::string root = machine_root(machine_name);
-    std::ofstream ipconfig_file(root + "/ipconfig.txt");
+    std::ofstream ipconfig_file(vfs::write_path(root + "/ipconfig.txt"));
     if (ipconfig_file.is_open())
     {
         ipconfig_file << "Windows IP Configuration\n\n";
@@ -111,13 +112,14 @@ void scaffold_netconfig(const std::string &machine_name)
 /**
  * Builds a simulated MAC.
  */
-void scaffold_mac(const std::string &machine_name)
+void scaffold_mac(const std::string &root)
 {
-    const std::string root = machine_root(machine_name);
-    std::ofstream file(root + "/mac.txt");
+    const std::string machine_name = fs::path(root).filename().string();
+    std::ofstream file(vfs::write_path(root + "/mac.txt"));
     if (file.is_open())
     {
-        srand(static_cast<unsigned int>(time(nullptr)) + static_cast<unsigned int>(machine_name.size()));
+        // Seed from the name too, so machines made in the same second get different MACs.
+        srand(static_cast<unsigned int>(time(nullptr)) ^ static_cast<unsigned int>(std::hash<std::string>{}(machine_name)));
 
         file << std::hex << std::uppercase << std::setfill('0');
         file << std::setw(2) << (rand() % 256) << "-";
@@ -135,12 +137,11 @@ void scaffold_mac(const std::string &machine_name)
 /**
  * Builds simulated registry.
  */
-void scaffold_registry(const std::string &machine_name)
+void scaffold_registry(const std::string &root)
 {
-    const std::string root = machine_root(machine_name);
-    fs::create_directories(root + "/registry/HKLM/SOFTWARE/Microsoft/Windows/CurrentVersion/Run");
-    fs::create_directories(root + "/registry/HKLM/SOFTWARE/Microsoft/Windows/CurrentVersion/RunOnce");
-    std::ofstream run_value(root + "/registry/HKLM/SOFTWARE/Microsoft/Windows/CurrentVersion/Run/SecurityHealth");
+    vfs::create_directories(root + "/registry/HKLM/SOFTWARE/Microsoft/Windows/CurrentVersion/Run");
+    vfs::create_directories(root + "/registry/HKLM/SOFTWARE/Microsoft/Windows/CurrentVersion/RunOnce");
+    std::ofstream run_value(vfs::write_path(root + "/registry/HKLM/SOFTWARE/Microsoft/Windows/CurrentVersion/Run/SecurityHealth"));
     if (run_value.is_open())
     {
         run_value << "REG_SZ\n";
@@ -150,35 +151,35 @@ void scaffold_registry(const std::string &machine_name)
 
     std::string services_base = root + "/registry/HKLM/SYSTEM/CurrentControlSet/Services";
 
-    fs::create_directories(services_base + "/ACPI");
-    fs::create_directories(services_base + "/AFD");
-    fs::create_directories(services_base + "/Appinfo");
-    fs::create_directories(services_base + "/BFE");
-    fs::create_directories(services_base + "/CryptSvc");
-    fs::create_directories(services_base + "/DcomLaunch");
-    fs::create_directories(services_base + "/Dhcp");
-    fs::create_directories(services_base + "/Dnscache");
-    fs::create_directories(services_base + "/EventLog");
-    fs::create_directories(services_base + "/gpsvc");
-    fs::create_directories(services_base + "/LanmanServer");
-    fs::create_directories(services_base + "/LanmanWorkstation");
-    fs::create_directories(services_base + "/RpcEptMapper");
-    fs::create_directories(services_base + "/RpcSs");
-    fs::create_directories(services_base + "/SamSs");
-    fs::create_directories(services_base + "/Schedule");
-    fs::create_directories(services_base + "/Spooler");
-    fs::create_directories(services_base + "/WinDefend");
-    fs::create_directories(services_base + "/Winmgmt");
-    fs::create_directories(services_base + "/W32Time");
+    vfs::create_directories(services_base + "/ACPI");
+    vfs::create_directories(services_base + "/AFD");
+    vfs::create_directories(services_base + "/Appinfo");
+    vfs::create_directories(services_base + "/BFE");
+    vfs::create_directories(services_base + "/CryptSvc");
+    vfs::create_directories(services_base + "/DcomLaunch");
+    vfs::create_directories(services_base + "/Dhcp");
+    vfs::create_directories(services_base + "/Dnscache");
+    vfs::create_directories(services_base + "/EventLog");
+    vfs::create_directories(services_base + "/gpsvc");
+    vfs::create_directories(services_base + "/LanmanServer");
+    vfs::create_directories(services_base + "/LanmanWorkstation");
+    vfs::create_directories(services_base + "/RpcEptMapper");
+    vfs::create_directories(services_base + "/RpcSs");
+    vfs::create_directories(services_base + "/SamSs");
+    vfs::create_directories(services_base + "/Schedule");
+    vfs::create_directories(services_base + "/Spooler");
+    vfs::create_directories(services_base + "/WinDefend");
+    vfs::create_directories(services_base + "/Winmgmt");
+    vfs::create_directories(services_base + "/W32Time");
 }
 
 /**
  * Builds simulated system information.
  */
-void scaffold_systeminfo(const std::string &machine_name)
+void scaffold_systeminfo(const std::string &root)
 {
-    const std::string root = machine_root(machine_name);
-    std::ofstream file(root + "/systeminfo.txt");
+    const std::string machine_name = fs::path(root).filename().string();
+    std::ofstream file(vfs::write_path(root + "/systeminfo.txt"));
     if (file.is_open())
     {
         file << "Host Name:                 " << machine_name << "\n";
@@ -216,10 +217,9 @@ void scaffold_systeminfo(const std::string &machine_name)
     }
 }
 
-void scaffold_ssh(const std::string &machine_name)
+void scaffold_ssh(const std::string &root)
 {
-    const std::string root = machine_root(machine_name);
-    std::ofstream file(root + "/ssh");
+    std::ofstream file(vfs::write_path(root + "/ssh"));
     if (file.is_open())
     {
         file << "Administrator\n";
@@ -228,10 +228,9 @@ void scaffold_ssh(const std::string &machine_name)
     }
 }
 
-void scaffold_netstat(const std::string &machine_name)
+void scaffold_netstat(const std::string &root)
 {
-    const std::string root = machine_root(machine_name);
-    std::ofstream file(root + "/netstat.txt");
+    std::ofstream file(vfs::write_path(root + "/netstat.txt"));
     if (file.is_open())
     {
         file << "TCP  0.0.0.0:135            0.0.0.0:0              LISTENING       912\n";
@@ -247,10 +246,9 @@ void scaffold_netstat(const std::string &machine_name)
     }
 }
 
-void scaffold_users(const std::string &machine_name)
+void scaffold_users(const std::string &root)
 {
-    const std::string root = machine_root(machine_name);
-    std::ofstream file(root + "/users");
+    std::ofstream file(vfs::write_path(root + "/users"));
     if (file.is_open())
     {
         file << "Administrator\n";
@@ -259,10 +257,9 @@ void scaffold_users(const std::string &machine_name)
     }
 }
 
-void scaffold_arp(const std::string &machine_name)
+void scaffold_arp(const std::string &root)
 {
-    const std::string root = machine_root(machine_name);
-    std::ofstream file(root + "/arp.txt");
+    std::ofstream file(vfs::write_path(root + "/arp.txt"));
     if (file.is_open())
     {
         file << "Interface: 192.168.10.10 --- 0x5\n";
@@ -272,10 +269,9 @@ void scaffold_arp(const std::string &machine_name)
     }
 }
 
-void scaffold_sessions(const std::string &machine_name)
+void scaffold_sessions(const std::string &root)
 {
-    const std::string root = machine_root(machine_name);
-    std::ofstream file(root + "/sessions");
+    std::ofstream file(vfs::write_path(root + "/sessions"));
     if (file.is_open())
     {
         file << "Administrator console 1 Active none 10/8/2026 8:01 AM\n";
@@ -283,11 +279,10 @@ void scaffold_sessions(const std::string &machine_name)
     }
 }
 
-void scaffold_processes(const std::string &machine_name)
+void scaffold_processes(const std::string &root)
 {
-    const std::string root = machine_root(machine_name);
-    fs::create_directories(root + "/C/Windows/System32");
-    std::ofstream file(root + "/C/Windows/System32/tasklist.txt");
+    vfs::create_directories(root + "/C/Windows/System32");
+    std::ofstream file(vfs::write_path(root + "/C/Windows/System32/tasklist.txt"));
     if (file.is_open())
     {
         file << "System Idle Process,0,Services,0,8 K\n";
@@ -322,10 +317,9 @@ void scaffold_processes(const std::string &machine_name)
     }
 }
 
-void scaffold_security_events(const std::string &machine_name)
+void scaffold_security_events(const std::string &root)
 {
-    const std::string root = machine_root(machine_name);
-    std::ofstream file(root + "/security_events.txt");
+    std::ofstream file(vfs::write_path(root + "/security_events.txt"));
     if (!file.is_open())
         return;
 
@@ -383,6 +377,30 @@ void scaffold_security_events(const std::string &machine_name)
 }
 
 /**
+ * (Re)builds the shared base image every workstation starts from. It is rebuilt
+ * on every start so it always matches this code. Per-machine files
+ * (systeminfo.txt with the host name, mac.txt) are written by create_machine.
+ */
+static void build_base_images()
+{
+    const std::string root = vfs::image_root(WORKSTATION_IMAGE);
+    fs::remove_all(root);
+    fs::create_directories(root);
+    scaffold_fs(root);
+    scaffold_netconfig(root);
+    scaffold_registry(root);
+    scaffold_ssh(root);
+    scaffold_netstat(root);
+    scaffold_users(root);
+    scaffold_arp(root);
+    scaffold_sessions(root);
+    scaffold_security_events(root);
+    scaffold_processes(root);
+    scaffold_tasks(root);
+    scaffold_services(root);
+}
+
+/**
  * Creates and scaffolds a new machine. Returns false if the name is bad or taken.
  */
 static bool create_machine(const std::string &machine_name)
@@ -390,26 +408,17 @@ static bool create_machine(const std::string &machine_name)
     if (!require_valid_machine_name(machine_name))
         return false;
     const std::string root = machine_root(machine_name);
-    if (fs::exists(root))
+    if (vfs::exists(root))
     {
         std::cout << "machine '" << machine_name << "' already exists\n";
         return false;
     }
     fs::create_directories(root);
-    scaffold_fs(machine_name);
-    scaffold_netconfig(machine_name);
-    scaffold_registry(machine_name);
-    scaffold_systeminfo(machine_name);
-    scaffold_ssh(machine_name);
-    scaffold_mac(machine_name);
-    scaffold_netstat(machine_name);
-    scaffold_users(machine_name);
-    scaffold_arp(machine_name);
-    scaffold_sessions(machine_name);
-    scaffold_security_events(machine_name);
-    scaffold_processes(machine_name);
-    scaffold_tasks(machine_name);
-    scaffold_services(machine_name);
+    vfs::set_machine_image(machine_name, WORKSTATION_IMAGE);
+    // Everything else comes from the shared image until the machine changes it.
+    scaffold_systeminfo(root);
+    scaffold_mac(root);
+    std::cout << "machine '" << machine_name << "' added\n";
     return true;
 }
 
@@ -483,7 +492,7 @@ static bool handle_domain_admin(const std::string &input)
     {
         if (w.size() != 2)
             std::cout << "usage: leave <machine_name>\n";
-        else if (require_valid_machine_name(w[1]) && fs::exists(machine_root(w[1])))
+        else if (require_valid_machine_name(w[1]) && vfs::exists(machine_root(w[1])))
             leave_domain(w[1]);
         else if (is_valid_machine_name(w[1]))
             std::cout << "machine '" << w[1] << "' does not exist\n";
@@ -540,16 +549,17 @@ void handle_remove_machine(const std::string &input)
         return;
 
     const std::string root = machine_root(machine_name);
-    if (!fs::exists(root))
+    if (!vfs::exists(root))
     {
         std::cout << "machine '" << machine_name << "' does not exist\n";
         return;
     }
 
     const std::string role = machine_role(machine_name);
+    const std::string machine_domain_before = machine_domain(machine_name);
     if (role == "dc")
     {
-        const std::string domain = machine_domain(machine_name);
+        const std::string domain = machine_domain_before;
         for (const auto &entry : fs::directory_iterator("devices"))
         {
             const std::string other = entry.path().filename().string();
@@ -575,6 +585,8 @@ void handle_remove_machine(const std::string &input)
         return;
     }
 
+    if (role == "dc")
+        forget_domain(machine_domain_before);
     std::cout << "machine '" << machine_name << "' removed\n";
 }
 
@@ -600,13 +612,13 @@ void handle_login(const std::string &input)
         }
         const std::string root = machine_root(machine_name);
 
-        if (!fs::exists(root))
+        if (!vfs::exists(root))
         {
             std::cout << "ssh: Could not resolve hostname " << machine_name << "\n";
             return;
         }
 
-        std::ifstream ssh_file(root + "/ssh");
+        std::ifstream ssh_file(vfs::read_path(root + "/ssh"));
 
         if (!ssh_file.is_open())
         {
@@ -645,6 +657,7 @@ void handle_login(const std::string &input)
 
 void MachineManager::run()
 {
+    build_base_images();
     std::string input;
     std::vector<std::string> history;
 
@@ -673,12 +686,11 @@ void MachineManager::run()
     }
 }
 
-void scaffold_services(const std::string &machine_name)
+void scaffold_services(const std::string &root)
 {
-    const std::string root = machine_root(machine_name);
-    fs::create_directories(root + "/services");
+    vfs::create_directories(root + "/services");
 
-    std::ofstream file(root + "/services/sc_query.txt");
+    std::ofstream file(vfs::write_path(root + "/services/sc_query.txt"));
     if (!file.is_open())
         return;
 

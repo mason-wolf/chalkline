@@ -1,4 +1,5 @@
 #include "reg_commands.h"
+#include "../fs/vfs.h"
 #include <iostream>
 #include <fstream>
 #include <string>
@@ -73,7 +74,7 @@ void handle_reg_query(const std::string &machine_name, const std::string &query)
         return;
     }
 
-    if (!fs::exists(reg_dir) || !fs::is_directory(reg_dir))
+    if (!vfs::exists(reg_dir) || !vfs::is_directory(reg_dir))
     {
         std::cout << "ERROR: The system was unable to find the specified registry key or value.\n";
         return;
@@ -81,16 +82,16 @@ void handle_reg_query(const std::string &machine_name, const std::string &query)
 
     std::cout << "\n";
 
-    for (const auto &entry : fs::directory_iterator(reg_dir))
+    for (const auto &entry : vfs::list(reg_dir))
     {
-        if (entry.is_directory())
+        if (entry.is_dir)
         {
-            std::cout << display_key << "\\" << entry.path().filename().string() << "\n";
+            std::cout << display_key << "\\" << entry.name << "\n";
         }
-        else if (entry.is_regular_file())
+        else
         {
-            std::string value_name = entry.path().filename().string();
-            std::ifstream file(entry.path());
+            std::string value_name = entry.name;
+            std::ifstream file(vfs::read_path(reg_dir + "/" + entry.name));
 
             if (!file.is_open())
                 continue;

@@ -6,8 +6,12 @@ Build and run
   ./build.sh
   ./app
 
-Everything is saved under devices/<name>/ in the folder you run ./app from.
-Delete that folder to start over.
+Machines are saved under devices/<name>/ in the folder you run ./app from.
+Delete devices/ to start over.
+
+Storage: every workstation shares one base image (images/win11/, rebuilt on
+each start). devices/<name>/ only holds that machine's own changes, so
+10,000 machines is roughly 30 MB.
 
 
 1. Network prompt  (>)

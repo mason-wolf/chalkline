@@ -1,4 +1,5 @@
 #include "net_commands.h"
+#include "../fs/vfs.h"
 #include <cctype>
 #include <filesystem>
 #include <fstream>
@@ -170,7 +171,7 @@ static std::vector<ServiceEntry> read_service_entries(const std::string &machine
 {
     std::vector<ServiceEntry> services = default_services();
     const std::string path = service_inventory_path(machine_name);
-    std::ifstream file(path);
+    std::ifstream file(vfs::read_path(path));
     if (!file.is_open())
         return services;
 
@@ -231,9 +232,9 @@ static std::vector<ServiceEntry> read_service_entries(const std::string &machine
 static void save_service_entries(const std::string &machine_name, const std::vector<ServiceEntry> &services)
 {
     const std::string path = service_inventory_path(machine_name);
-    fs::create_directories(fs::path(path).parent_path());
+    vfs::create_directories(fs::path(path).parent_path());
 
-    std::ofstream file(path, std::ios::trunc);
+    std::ofstream file(vfs::write_path(path), std::ios::trunc);
     if (!file.is_open())
         return;
 
@@ -255,7 +256,7 @@ static void save_service_entries(const std::string &machine_name, const std::vec
 
 static std::string read_or_default_service_file(const std::string &machine_name)
 {
-    if (!fs::exists(service_inventory_path(machine_name)))
+    if (!vfs::exists(service_inventory_path(machine_name)))
         write_default_service_inventory(machine_name);
     return service_inventory_path(machine_name);
 }
@@ -267,7 +268,7 @@ static void append_service_install_event(const std::string &machine_name,
                                          const std::string &start_type)
 {
     const std::string log_path = machine_root(machine_name) + "/security_events.txt";
-    std::ofstream file(log_path, std::ios::app);
+    std::ofstream file(vfs::write_path(log_path), std::ios::app);
     if (!file.is_open())
         return;
 
@@ -302,7 +303,7 @@ static bool contains_service(const std::vector<ServiceEntry> &services, const st
 static void create_registry_service_entry(const std::string &machine_name, const std::string &service_name)
 {
     const std::string root = machine_root(machine_name);
-    fs::create_directories(root + "/registry/HKLM/SYSTEM/CurrentControlSet/Services/" + service_name);
+    vfs::create_directories(root + "/registry/HKLM/SYSTEM/CurrentControlSet/Services/" + service_name);
 }
 
 static std::string parse_service_display_name(const std::string &machine_name, const std::string &service_name)
@@ -331,9 +332,9 @@ static void add_service_entry(const std::string &machine_name,
 static void write_default_service_inventory(const std::string &machine_name)
 {
     const std::string path = service_inventory_path(machine_name);
-    fs::create_directories(fs::path(path).parent_path());
+    vfs::create_directories(fs::path(path).parent_path());
 
-    std::ofstream file(path);
+    std::ofstream file(vfs::write_path(path));
     if (!file.is_open())
         return;
 
@@ -436,7 +437,7 @@ void handle_sc_create(const std::string &machine_name, const std::string &input)
 
 void handle_ipconfig(const std::string &machine_name)
 {
-    std::ifstream file(machine_root(machine_name) + "/ipconfig.txt");
+    std::ifstream file(vfs::read_path(machine_root(machine_name) + "/ipconfig.txt"));
 
     if (!file.is_open())
     {
@@ -455,7 +456,7 @@ void handle_ipconfig(const std::string &machine_name)
 
 void handle_getmac(const std::string &machine_name)
 {
-    std::ifstream file(machine_root(machine_name) + "/mac.txt");
+    std::ifstream file(vfs::read_path(machine_root(machine_name) + "/mac.txt"));
     if (!file.is_open())
     {
         std::cout << "ERROR: Unable to retrieve MAC address.\n";
@@ -483,7 +484,7 @@ void handle_hostname(const std::string &machine_name)
 
 void handle_whoami(const std::string &machine_name)
 {
-    std::ifstream file(machine_root(machine_name) + "/ssh");
+    std::ifstream file(vfs::read_path(machine_root(machine_name) + "/ssh"));
 
     if (!file.is_open())
     {
@@ -505,7 +506,7 @@ void handle_whoami(const std::string &machine_name)
 
 void handle_netstat(const std::string &machine_name, bool show_pid)
 {
-    std::ifstream file(machine_root(machine_name) + "/netstat.txt");
+    std::ifstream file(vfs::read_path(machine_root(machine_name) + "/netstat.txt"));
     if (!file.is_open())
     {
         std::cout << "ERROR: Unable to retrieve network statistics.\n";
@@ -548,7 +549,7 @@ void handle_netstat(const std::string &machine_name, bool show_pid)
 
 void handle_net_user(const std::string &machine_name)
 {
-    std::ifstream file(machine_root(machine_name) + "/users");
+    std::ifstream file(vfs::read_path(machine_root(machine_name) + "/users"));
     if (!file.is_open())
     {
         std::cout << "The command failed to complete successfully.\n";
@@ -591,7 +592,7 @@ void handle_arp(const std::string &machine_name, bool show_table)
         return;
     }
 
-    std::ifstream file(machine_root(machine_name) + "/arp.txt");
+    std::ifstream file(vfs::read_path(machine_root(machine_name) + "/arp.txt"));
     if (!file.is_open())
     {
         std::cout << "ERROR: Unable to retrieve ARP table.\n";
@@ -615,7 +616,7 @@ void handle_arp(const std::string &machine_name, bool show_table)
 
 void handle_get_cim_useraccount(const std::string &machine_name)
 {
-    std::ifstream file(machine_root(machine_name) + "/users");
+    std::ifstream file(vfs::read_path(machine_root(machine_name) + "/users"));
     if (!file.is_open())
     {
         std::cout << "ERROR: Unable to retrieve user accounts.\n";
@@ -653,7 +654,7 @@ void handle_get_cim_useraccount(const std::string &machine_name)
 
 void handle_query_user(const std::string &machine_name)
 {
-    std::ifstream file(machine_root(machine_name) + "/sessions");
+    std::ifstream file(vfs::read_path(machine_root(machine_name) + "/sessions"));
     if (!file.is_open())
     {
         std::cout << "ERROR: Unable to retrieve session information.\n";
@@ -674,10 +675,10 @@ void handle_query_user(const std::string &machine_name)
 
 void handle_sc_query(const std::string &machine_name)
 {
-    if (!fs::exists(service_inventory_path(machine_name)))
+    if (!vfs::exists(service_inventory_path(machine_name)))
         write_default_service_inventory(machine_name);
 
-    std::ifstream file(service_inventory_path(machine_name));
+    std::ifstream file(vfs::read_path(service_inventory_path(machine_name)));
     if (!file.is_open())
     {
         std::cout << "The specified service does not exist as an installed service.\n";

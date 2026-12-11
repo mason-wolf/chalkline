@@ -22,6 +22,8 @@ bool leave_domain(const std::string &machine_name);
 
 // Name of the DC that owns `domain`, or "" if there is none.
 std::string find_dc_for_domain(const std::string &domain);
+// Drops `domain` from the domain index (call when its DC is removed).
+void forget_domain(const std::string &domain);
 
 // "dc", "member" or "workgroup".
 std::string machine_role(const std::string &machine_name);
