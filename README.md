@@ -1,4 +1,4 @@
-# chalkline
+# CHALKLINE
 
 A lightweight network simulation tool for threat hunting.
 
@@ -25,7 +25,7 @@ Useful for:
 
 ```sh
 ./build.sh   # needs g++ with C++20 support
-./app
+./chalkline
 ```
 
 At the `>` prompt, type `help` for the command list (also works inside a machine or device). See `guide.txt` for details.
@@ -42,12 +42,12 @@ Machine data is written to `devices/<name>/` in the current directory. Machines 
 
 ## Working on the web view
 
-The page lives in `webview/web/` as normal files: `index.html`, `style.css`, `app.js`, and a local copy of D3 in `vendor/` (so it works without internet). `build.sh` compiles everything in that folder into `app`, so the binary is still self-contained. Any file you add there is served at the same path (`webview/web/foo.js` → `/foo.js`) with no code change. Text files only for now (html, js, css, svg, json).
+The page lives in `webview/web/` as normal files: `index.html`, `style.css`, `app.js`, and a local copy of D3 in `vendor/` (so it works without internet). `build.sh` compiles everything in that folder into `chalkline`, so the binary is still self-contained. Any file you add there is served at the same path (`webview/web/foo.js` → `/foo.js`) with no code change. Text files only for now (html, js, css, svg, json).
 
 To edit without rebuilding, point the server at the folder and just refresh the browser:
 
 ```
-SIMNET_WEB=webview/web ./app
+CHALKLINE_WEB=webview/web ./chalkline
 ```
 
 The data comes from `GET /topology.json`, built fresh from `devices/` on each request in `webview/webview.cpp`.

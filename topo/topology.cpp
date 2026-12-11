@@ -855,7 +855,7 @@ void cmd_import(const std::vector<std::string> &w)
 {
     if (w.size() != 2)
     {
-        std::cout << "usage: import <script>   (a file of simnet commands, one per line; # starts a comment)\n";
+        std::cout << "usage: import <script>   (a file of CHALKLINE commands, one per line; # starts a comment)\n";
         return;
     }
     const std::string ext = netsim::lower(fs::path(w[1]).extension().string());
@@ -955,7 +955,7 @@ void cmd_apply(const std::vector<std::string> &w)
     if (dry || exp)
     {
         std::ostringstream o;
-        o << "# simnet script made by: apply " << w[1] << " --export\n";
+        o << "# CHALKLINE script made by: apply " << w[1] << " --export\n";
         if (!t.title.empty())
             o << "# " << t.title << "\n";
         o << "# Run it with: import <this file>\n";

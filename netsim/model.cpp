@@ -1351,7 +1351,7 @@ std::string apply_config(Network &net, Device &d, ConfigContext &ctx, const std:
     {
         if (a.size() == 2 && a[1] == d.name)
             return "";
-        return "% simnet: the hostname is the device name; to rename, remove the device and add it again";
+        return "% chalkline: the hostname is the device name; to rename, remove the device and add it again";
     }
 
     if (kw(a[0], "interface", 3))
@@ -1462,7 +1462,7 @@ std::string apply_config(Network &net, Device &d, ConfigContext &ctx, const std:
     if (kw(a[0], "ip", 2) && a.size() >= 2 && kw(a[1], "routing", 5))
     {
         if (d.type == "router")
-            return no ? "% simnet: routers always route" : "";
+            return no ? "% chalkline: routers always route" : "";
         d.ip_routing = !no;
         return "";
     }

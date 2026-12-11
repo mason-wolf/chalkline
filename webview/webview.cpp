@@ -1,7 +1,7 @@
 // A tiny HTTP server (one background thread) that draws the network in a browser.
 //   GET /topology.json  switches, routers, machines and cables, read fresh from devices/
 //   GET /<file>         anything under webview/web/ ("/" is index.html), compiled into the app.
-// Set SIMNET_WEB=<dir> (e.g. webview/web) to serve those files from disk instead: edit, refresh, no rebuild.
+// Set CHALKLINE_WEB=<dir> (e.g. webview/web) to serve those files from disk instead: edit, refresh, no rebuild.
 
 #include "webview.h"
 #include "assets.h"
@@ -154,7 +154,7 @@ std::atomic<bool> running{false};
 struct Server
 {
     std::thread thread;
-    ~Server() // simnet is exiting: stop serving first
+    ~Server() // CHALKLINE is exiting: stop serving first
     {
         running = false;
         if (thread.joinable())
@@ -190,10 +190,10 @@ std::string mime(const std::string &path)
     return "text/plain; charset=utf-8";
 }
 
-// A file from SIMNET_WEB if set, else the compiled-in copy. False if there is no such file.
+// A file from CHALKLINE_WEB if set, else the compiled-in copy. False if there is no such file.
 bool asset(const std::string &path, std::string &body)
 {
-    if (const char *dir = std::getenv("SIMNET_WEB"); dir && *dir)
+    if (const char *dir = std::getenv("CHALKLINE_WEB"); dir && *dir)
     {
         if (path.find("..") != std::string::npos)
             return false;

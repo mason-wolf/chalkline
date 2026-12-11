@@ -1,4 +1,4 @@
-# simnet script made by: apply samples/afb/topology.yml --export
+# CHALKLINE script made by: apply samples/afb/topology.yml --export
 # Notional AFB base network
 # Run it with: import <this file>
 

@@ -25,7 +25,7 @@ struct LogonAttempt {
     std::string domain;          // NetBIOS domain, or the target's name for a local account
     std::string password;
     LogonType type = LogonType::Network;
-    std::string source;          // machine the attempt came from ("" = the simnet console)
+    std::string source;          // machine the attempt came from ("" = the CHALKLINE console)
     std::string process;         // caller process (full path) or "" for network logons
 };
 

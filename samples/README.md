@@ -16,12 +16,12 @@ Two ways to build it, both giving the same network:
 
 ```
 > apply samples/afb/topology.yml      # the short way: a topology file
-> import samples/afb/build.simnet     # the long way: every command, as typed
+> import samples/afb/build.chalk     # the long way: every command, as typed
 ```
 
 Then `webview` and open http://localhost:7351/.
 
-`build.simnet` was made with `apply samples/afb/topology.yml --export samples/afb/build.simnet`, so if you change the topology, re-run that to refresh it.
+`build.chalk` was made with `apply samples/afb/topology.yml --export samples/afb/build.chalk`, so if you change the topology, re-run that to refresh it.
 
 Things to try:
 

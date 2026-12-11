@@ -120,7 +120,7 @@ std::string Session::prompt()
 
 void Session::run()
 {
-    std::cout << "\n" << dev_name << " - " << dev().model << " (simnet)\n\n";
+    std::cout << "\n" << dev_name << " - " << dev().model << " (CHALKLINE)\n\n";
     while (true)
     {
         std::string line = read_command_with_history(prompt(), history);
