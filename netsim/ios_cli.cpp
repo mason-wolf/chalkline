@@ -174,7 +174,7 @@ void Session::config_line(const std::string &line)
         exec(line.substr(line.find(w[0]) + w[0].size()));
         return;
     }
-    if (w[0] == "?" || w.back() == "?")
+    if (w[0] == "?" || w.back() == "?" || (w.size() == 1 && w[0] == "help"))
     {
         help();
         return;
@@ -196,7 +196,7 @@ bool Session::exec(const std::string &line)
     const auto w = split_words(line);
     if (w.empty())
         return true;
-    if (w[0] == "?" || w.back() == "?")
+    if (w[0] == "?" || w.back() == "?" || (w.size() == 1 && w[0] == "help"))
     {
         help();
         return true;

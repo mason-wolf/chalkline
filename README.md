@@ -28,5 +28,5 @@ Useful for:
 ./app
 ```
 
-At the `>` prompt: `add machine <name>`, `remove machine <name>`, `ssh <user>@<name>`.
+At the `>` prompt, type `help` for the command list (also works inside a machine or device). See `guide.txt` for details.
 Machine data is written to `devices/<name>/` in the current directory. Machines share a base image in `images/` and store only their own changes.

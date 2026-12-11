@@ -78,6 +78,25 @@ bool handle_clear(const std::string &input)
 }
 
 /**
+ * Handles help command.
+ */
+bool handle_help(const std::string &input)
+{
+    if (input != "help" && input != "?")
+        return false;
+    std::cout <<
+        "Machines   add machine <name>, add dc <name> <domain>, remove machine <name>\n"
+        "           join <machine> <domain>, leave <machine>, list, show domain <domain>\n"
+        "Network    add switch|router <name> [model], show models, show network\n"
+        "           connect <a> [port] <b> [port], disconnect <machine> | <device> <port>\n"
+        "           set ip <machine> <ip>/<prefix> [gw] | dhcp, renew <machine>|all\n"
+        "Log in     ssh <user>@<machine>, ssh admin@<switch|router> (or console <name>)\n"
+        "Attacks    bruteforce <machine> <user> [count] [from <m>], spray <machine> <pw> [from <m>]\n"
+        "Other      clear, exit        Type help inside a machine or ? on a device. More: guide.txt\n";
+    return true;
+}
+
+/**
  * Builds simulated file system.
  */
 void scaffold_fs(const std::string &root)
@@ -694,7 +713,7 @@ void MachineManager::run()
             break;
         }
 
-        if (handle_clear(input))
+        if (handle_clear(input) || handle_help(input))
         {
             continue;
         }
