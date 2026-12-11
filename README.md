@@ -29,4 +29,4 @@ Useful for:
 ```
 
 At the `>` prompt: `add machine <name>`, `remove machine <name>`, `ssh <user>@<name>`.
-Machine data is written to `devices/<name>/` in the current directory.
+Machine data is written to `devices/<name>/` in the current directory. Machines share a base image in `images/` and store only their own changes.

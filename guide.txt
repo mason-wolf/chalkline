@@ -6,8 +6,12 @@ Build and run
   ./build.sh
   ./app
 
-Everything is saved under devices/<name>/ in the folder you run ./app from.
-Delete that folder to start over.
+Machines are saved under devices/<name>/ in the folder you run ./app from.
+Delete devices/ to start over.
+
+Storage: every workstation shares one base image (images/win11/, rebuilt on
+each start). devices/<name>/ only holds that machine's own changes, so
+10,000 machines is roughly 30 MB.
 
 
 1. Network prompt  (>)
@@ -22,6 +26,18 @@ Delete that folder to start over.
                               a DC can't be removed while it still has members)
   ssh Administrator@ws01      log in to a machine
   clear / exit
+
+  Network (details in section 4):
+  add switch sw01 [model]     Catalyst 9300 (default C9300-24T)
+  add router r1 [model]       Catalyst 8300 (default C8300-1N1S-6T); see: show models
+  connect ws01 sw01 [gi1/0/1] cable a machine to a switch port (free port if omitted)
+  connect sw01 gi1/0/24 r1 gi0/0/0      cable two devices
+  disconnect ws01 / disconnect sw01 gi1/0/24
+  set ip dc01 10.0.20.5/24 10.0.20.1    static address  (set ip dc01 dhcp to undo)
+  renew ws01 / renew all      ask for a DHCP address again
+  show network                devices, cables, addresses
+  ssh admin@sw01  (or console sw01)     the device's Cisco CLI
+  remove switch sw01 / remove router r1
 
 
 2. Inside a machine  (ws01 C:\>)
@@ -68,6 +84,94 @@ What changes:
   - The DC logs event 4741 (computer account created) on join and 4743 (deleted)
     on leave. Check them with:
       Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4741} -MaxEvents 5
+
+
+4. Network: switches and routers
+--------------------------------
+Machines start unplugged (old default 192.168.10.10). Once cabled they get an
+address from the gateway on their VLAN, like DHCP: .11, .12, ... of that
+subnet. No gateway on the VLAN means an APIPA 169.254.x.x address. Addresses
+don't change by themselves after that; run renew (or ipconfig /renew on the
+machine) after you change VLANs.
+
+Device CLI (Cisco IOS XE style, abbreviations work: sh ip int br, conf t)
+  enable, configure terminal, end, exit, do <cmd>, write memory, ?
+  vlan 10  /  name USERS
+  interface gi1/0/1  /  interface range gi1/0/1 - 12
+    switchport mode access|trunk     switchport access vlan 10
+    switchport trunk allowed vlan 10,20   switchport trunk native vlan 99
+    no switchport                    (routed port on a switch)
+    ip address 10.0.10.1 255.255.255.0
+    ip access-group <acl> in|out
+    shutdown / no shutdown           (router ports start shut down)
+    description <text>
+  interface vlan 10                  SVI on a switch (needs: ip routing)
+  interface gi0/0/0.10               router subinterface, then: encapsulation dot1Q 10
+  ip routing                         turn a switch into a layer 3 switch
+  ip route 0.0.0.0 0.0.0.0 10.255.0.2
+  ip default-gateway 10.0.99.1       (layer 2 switch management)
+  access-list 10 permit 10.0.10.0 0.0.0.255
+  access-list 101 deny tcp any host 10.0.20.5 eq 445 log
+  ip access-list extended BLOCK_SMB  then:  [seq] permit|deny ... [log], remark, no <seq>
+     protocols ip|icmp|tcp|udp; any | host X | X wildcard; eq/neq/lt/gt/range;
+     icmp echo|echo-reply; tcp ... established
+Show: running-config, ip interface brief, interfaces status, interfaces trunk,
+      vlan brief, mac address-table [vlan N|interface X], ip route, ip arp,
+      access-lists (with hit counts), cdp neighbors, logging, version, clock
+Exec: ping <ip>, traceroute <ip>, clear access-list counters, clear logging
+
+On the Windows machines
+  ping [-n N] <ip|name>, tracert <ip|name>
+  Test-NetConnection <name> -Port 445   (tnc; succeeds only if the target listens
+                                         on that port, see netstat)
+  ipconfig, ipconfig /renew, arp -a, route print
+
+What gets logged (show logging on the device):
+  %LINK-3-UPDOWN / %LINEPROTO-5-UPDOWN   cables, shutdown / no shutdown
+  %SYS-5-CONFIG_I                        someone changed the config
+  %SEC-6-IPACCESSLOGP / LOGDP / LOGS     ACL entries with "log" (tcp/udp, icmp, standard)
+ACLs follow IOS rules: first match wins, implicit deny at the end, an ACL that
+doesn't exist (or is empty) permits everything. Return traffic is checked too.
+
+Not simulated (yet): dynamic routing (OSPF...), spanning tree, NAT, DHCP
+servers/pools, traffic between pings. Device state is in devices/.net/.
+
+Example: two VLANs and router-on-a-stick
+  > add switch sw01
+  > add router r1
+  > connect ws01 sw01 gi1/0/1
+  > connect dc01 sw01 gi1/0/10
+  > connect sw01 gi1/0/24 r1 gi0/0/0
+  > ssh admin@sw01
+  sw01> en
+  sw01# conf t
+  sw01(config)# vlan 10
+  sw01(config-vlan)# vlan 20
+  sw01(config-vlan)# int gi1/0/1
+  sw01(config-if)# sw acc vlan 10
+  sw01(config-if)# int gi1/0/10
+  sw01(config-if)# sw acc vlan 20
+  sw01(config-if)# int gi1/0/24
+  sw01(config-if)# sw mode trunk
+  sw01(config-if)# end
+  sw01# exit
+  > ssh admin@r1
+  r1> en
+  r1# conf t
+  r1(config)# int gi0/0/0
+  r1(config-if)# no shut
+  r1(config-if)# int gi0/0/0.10
+  r1(config-subif)# encapsulation dot1Q 10
+  r1(config-subif)# ip address 10.0.10.1 255.255.255.0
+  r1(config-subif)# int gi0/0/0.20
+  r1(config-subif)# encapsulation dot1Q 20
+  r1(config-subif)# ip address 10.0.20.1 255.255.255.0
+  r1(config-subif)# end
+  r1# exit
+  > renew all
+  > set ip dc01 10.0.20.5/24 10.0.20.1
+  > ssh Administrator@ws01
+  ws01 C:\> tracert dc01
 
 
 Quick start
