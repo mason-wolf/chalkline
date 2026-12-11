@@ -390,9 +390,9 @@ void handle_sc_create(const std::string &machine_name, const std::string &input)
     std::string display_name;
     std::string start_type = "auto";
 
-    for (const auto &token : tokens)
+    for (size_t i = 0; i < tokens.size(); ++i)
     {
-        const std::string original = trim(token);
+        const std::string original = trim(tokens[i]);
         if (original.empty())
             continue;
 
@@ -405,7 +405,11 @@ void handle_sc_create(const std::string &machine_name, const std::string &input)
         }
 
         const std::string key = to_lower(trim(original.substr(0, eq)));
-        const std::string value = normalize_assignment_value(original.substr(eq + 1));
+        std::string raw_value = original.substr(eq + 1);
+        // Real sc.exe syntax puts a space after '=': binPath= "C:\x.exe"
+        if (trim(raw_value).empty() && i + 1 < tokens.size())
+            raw_value = tokens[++i];
+        const std::string value = normalize_assignment_value(raw_value);
 
         if (key == "binpath")
             bin_path = value;

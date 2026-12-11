@@ -1,0 +1,83 @@
+SIMNET GUIDE
+============
+
+Build and run
+-------------
+  ./build.sh
+  ./app
+
+Everything is saved under devices/<name>/ in the folder you run ./app from.
+Delete that folder to start over.
+
+
+1. Network prompt  (>)
+----------------------
+  add machine ws01            create a Windows 11 workstation
+  add dc dc01 lab.local       create a domain controller for lab.local (one per domain)
+  join ws01 lab.local         join ws01 to the domain
+  leave ws01                  take ws01 out of its domain (back to WORKGROUP)
+  list                        all machines with role and domain
+  show domain lab.local       the DC and every computer in the domain
+  remove machine ws01         delete a machine (a member leaves its domain first;
+                              a DC can't be removed while it still has members)
+  ssh Administrator@ws01      log in to a machine
+  clear / exit
+
+
+2. Inside a machine  (ws01 C:\>)
+--------------------------------
+Files      dir, cd <dir>, mkdir <dir>, move <src> <dst>, ren <old> <new>,
+           type <file>, echo text > file, echo text >> file
+Search     dir /s /b <name>, where /r . <name>, Get-ChildItem -Recurse -Filter <name>
+System     systeminfo, hostname, whoami, query user (quser)
+Network    ipconfig, ipconfig /all, getmac, netstat, netstat -ano, arp, arp -a
+Users      net user, Get-CimInstance -ClassName Win32_UserAccount -Filter "LocalAccount='True'"
+Processes  tasklist, taskkill /PID <pid> /F, taskkill /IM <name.exe> /F
+Services   sc query, Get-Service, net start, sc create <name> binPath= "<path>"
+Tasks      schtasks, schtasks /create /tn <name> /tr <cmd> /sc <schedule>, schtasks /run /tn <name>
+Registry   reg query HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run
+Events     Get-WinEvent -LogName Security -MaxEvents 20
+           Get-WinEvent -LogName System -MaxEvents 20
+           Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4688} -MaxEvents 5
+Leave      exit / logout
+
+Most commands you run are written to that machine's Security log as event 4688.
+
+
+3. Active Directory
+-------------------
+Joining from inside a workstation (same as `join` at the > prompt):
+  Add-Computer -DomainName lab.local
+  Remove-Computer
+  nltest /dsgetdc:lab.local                    find the domain's DC
+  net group "Domain Computers" /domain
+
+On the domain controller only:
+  Get-ADComputer -Filter *                     every computer account
+  Get-ADComputer ws01                          one computer
+  dsquery computer
+  net group "Domain Computers" /domain
+  net group "Domain Controllers" /domain
+  Get-ADDomain
+  Get-ADDomainController
+
+What changes:
+  - A DC runs Windows Server 2022 at 192.168.10.5, with DNS/Kerberos/LDAP ports
+    open, AD services (NTDS, Kdc, Netlogon, DNS, ADWS...) and a krbtgt account.
+  - Joining updates the workstation's systeminfo Domain/Logon Server and its DNS suffix.
+  - The DC logs event 4741 (computer account created) on join and 4743 (deleted)
+    on leave. Check them with:
+      Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4741} -MaxEvents 5
+
+
+Quick start
+-----------
+  > add dc dc01 lab.local
+  > add machine ws01
+  > add machine ws02
+  > join ws01 lab.local
+  > ssh Administrator@ws02
+  ws02 C:\> Add-Computer -DomainName lab.local
+  ws02 C:\> exit
+  > ssh Administrator@dc01
+  dc01 C:\> Get-ADComputer -Filter *

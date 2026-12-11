@@ -7,6 +7,9 @@
 #include "tasks/tasks_commands.h"
 #include <vector>
 #include "cli/line_editor.h"
+#include "domain/domain_commands.h"
+#include <iomanip>
+#include <sstream>
 
 namespace fs = std::filesystem;
 
@@ -380,6 +383,37 @@ void scaffold_security_events(const std::string &machine_name)
 }
 
 /**
+ * Creates and scaffolds a new machine. Returns false if the name is bad or taken.
+ */
+static bool create_machine(const std::string &machine_name)
+{
+    if (!require_valid_machine_name(machine_name))
+        return false;
+    const std::string root = machine_root(machine_name);
+    if (fs::exists(root))
+    {
+        std::cout << "machine '" << machine_name << "' already exists\n";
+        return false;
+    }
+    fs::create_directories(root);
+    scaffold_fs(machine_name);
+    scaffold_netconfig(machine_name);
+    scaffold_registry(machine_name);
+    scaffold_systeminfo(machine_name);
+    scaffold_ssh(machine_name);
+    scaffold_mac(machine_name);
+    scaffold_netstat(machine_name);
+    scaffold_users(machine_name);
+    scaffold_arp(machine_name);
+    scaffold_sessions(machine_name);
+    scaffold_security_events(machine_name);
+    scaffold_processes(machine_name);
+    scaffold_tasks(machine_name);
+    scaffold_services(machine_name);
+    return true;
+}
+
+/**
  * Adds a machine.
  */
 void handle_add_machine(const std::string &input)
@@ -387,32 +421,91 @@ void handle_add_machine(const std::string &input)
     if (input.substr(0, 11) == "add machine")
     {
         if (input.length() > 12)
-        {
-            std::string machine_name = input.substr(12);
-            if (!require_valid_machine_name(machine_name))
-                return;
-            const std::string root = machine_root(machine_name);
-            fs::create_directories(root);
-            scaffold_fs(machine_name);
-            scaffold_netconfig(machine_name);
-            scaffold_registry(machine_name);
-            scaffold_systeminfo(machine_name);
-            scaffold_ssh(machine_name);
-            scaffold_mac(machine_name);
-            scaffold_netstat(machine_name);
-            scaffold_users(machine_name);
-            scaffold_arp(machine_name);
-            scaffold_sessions(machine_name);
-            scaffold_security_events(machine_name);
-            scaffold_processes(machine_name);
-            scaffold_tasks(machine_name);
-            scaffold_services(machine_name);
-        }
+            create_machine(input.substr(12));
         else
-        {
             std::cout << "usage: add machine <machine_name>\n";
-        }
     }
+}
+
+static std::vector<std::string> split_words(const std::string &input)
+{
+    std::vector<std::string> words;
+    std::stringstream ss(input);
+    std::string word;
+    while (ss >> word)
+        words.push_back(word);
+    return words;
+}
+
+/**
+ * Active Directory commands at the > prompt. Returns true if handled.
+ *   add dc <name> <domain>   join <machine> <domain>   leave <machine>
+ *   list                     show domain <domain>
+ */
+static bool handle_domain_admin(const std::string &input)
+{
+    const auto w = split_words(input);
+    if (w.empty())
+        return false;
+
+    if (w.size() >= 2 && w[0] == "add" && w[1] == "dc")
+    {
+        if (w.size() != 4)
+        {
+            std::cout << "usage: add dc <machine_name> <domain>   e.g. add dc dc01 lab.local\n";
+            return true;
+        }
+        if (!is_valid_domain_name(w[3]))
+        {
+            std::cout << "invalid domain name '" << w[3] << "' (e.g. lab.local)\n";
+            return true;
+        }
+        if (!find_dc_for_domain(w[3]).empty())
+        {
+            std::cout << "domain " << w[3] << " already has a DC (" << find_dc_for_domain(w[3]) << ")\n";
+            return true;
+        }
+        if (create_machine(w[2]))
+            promote_to_dc(w[2], w[3]);
+        return true;
+    }
+
+    if (w[0] == "join")
+    {
+        if (w.size() != 3)
+            std::cout << "usage: join <machine_name> <domain>\n";
+        else if (require_valid_machine_name(w[1]))
+            join_domain(w[1], w[2]);
+        return true;
+    }
+
+    if (w[0] == "leave")
+    {
+        if (w.size() != 2)
+            std::cout << "usage: leave <machine_name>\n";
+        else if (require_valid_machine_name(w[1]) && fs::exists(machine_root(w[1])))
+            leave_domain(w[1]);
+        else if (is_valid_machine_name(w[1]))
+            std::cout << "machine '" << w[1] << "' does not exist\n";
+        return true;
+    }
+
+    if (input == "list" || input == "list machines")
+    {
+        handle_list_machines();
+        return true;
+    }
+
+    if (w.size() >= 2 && w[0] == "show" && w[1] == "domain")
+    {
+        if (w.size() != 3)
+            std::cout << "usage: show domain <domain>\n";
+        else
+            handle_show_domain(w[2]);
+        return true;
+    }
+
+    return false;
 }
 
 void handle_remove_machine(const std::string &input)
@@ -451,6 +544,26 @@ void handle_remove_machine(const std::string &input)
     {
         std::cout << "machine '" << machine_name << "' does not exist\n";
         return;
+    }
+
+    const std::string role = machine_role(machine_name);
+    if (role == "dc")
+    {
+        const std::string domain = machine_domain(machine_name);
+        for (const auto &entry : fs::directory_iterator("devices"))
+        {
+            const std::string other = entry.path().filename().string();
+            if (other != machine_name && machine_role(other) == "member" && machine_domain(other) == domain)
+            {
+                std::cout << "'" << machine_name << "' is the DC for " << domain
+                          << " and still has members (run: leave " << other << ")\n";
+                return;
+            }
+        }
+    }
+    else if (role == "member")
+    {
+        leave_domain(machine_name);
     }
 
     std::error_code ec;
@@ -545,6 +658,11 @@ void MachineManager::run()
         }
 
         if (handle_clear(input))
+        {
+            continue;
+        }
+
+        if (handle_domain_admin(input))
         {
             continue;
         }
