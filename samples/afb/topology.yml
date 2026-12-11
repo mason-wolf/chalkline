@@ -1,0 +1,91 @@
+# Notional Air Force base network: 100 devices.
+#   10 switches/routers: base gateway router, NCC core (layer 3), a server-farm
+#      switch and one access switch per building
+#    8 servers in the server farm, including the domain controller
+#   82 workstations across 7 buildings
+# Names, buildings and addresses are made up; the layout follows a typical
+# base network: boundary router -> core -> building access switches.
+#
+#   apply samples/afb/topology.yml     build it
+#   webview                            look at it (http://localhost:7351/)
+
+name: Notional AFB base network
+domain: afb.local
+
+# One VLAN and /24 per organization. The core switch is every VLAN's gateway (.1).
+vlans:
+  10:  {name: WING-HQ,  subnet: 10.20.10.0/24}
+  20:  {name: COMM-SQ,  subnet: 10.20.20.0/24}
+  30:  {name: SEC-FORCES, subnet: 10.20.30.0/24}
+  40:  {name: MED-GROUP, subnet: 10.20.40.0/24}
+  50:  {name: MX-GROUP, subnet: 10.20.50.0/24}
+  60:  {name: OPS-GROUP, subnet: 10.20.60.0/24}
+  70:  {name: MSG,      subnet: 10.20.70.0/24}
+  100: {name: SERVERS,  subnet: 10.20.100.0/24}
+
+routers:
+  gw-rtr01:                     # base boundary / gateway router
+    model: C8300-1N1S-6T
+    interfaces:
+      gi0/0/0: {ip: 10.255.0.1/30, description: to NCC core}
+      gi0/0/1: {ip: 203.0.113.2/30, description: WAN uplink (not simulated)}
+    routes:
+      - 10.20.0.0/16 10.255.0.2
+    config: |
+      ip access-list extended BOUNDARY-IN
+       remark block SMB and RDP from outside the base
+       deny tcp any any eq 445 log
+       deny tcp any any eq 3389 log
+       permit ip any any
+      interface gi0/0/1
+       ip access-group BOUNDARY-IN in
+
+switches:
+  core-sw01:                    # Network Control Center (NCC) core, Bldg 200
+    model: C9300-48P
+    routing: true
+    interfaces:
+      gi1/0/48: {ip: 10.255.0.2/30, description: to gw-rtr01}
+    routes:
+      - 0.0.0.0/0 10.255.0.1
+    config: |
+      ip access-list extended MED-PROTECT
+       remark Medical group: only the server farm may open connections in
+       permit ip 10.20.100.0 0.0.0.255 any
+       permit tcp any any established
+       permit icmp any any echo-reply
+       deny ip any any log
+      interface vlan 40
+       ip access-group MED-PROTECT out
+
+  srv-sw01:  {uplink: core-sw01}    # server farm, Bldg 200
+  hq-sw01:   {uplink: core-sw01}    # Wing HQ, Bldg 100
+  cs-sw01:   {uplink: core-sw01}    # Communications Squadron, Bldg 210
+  sfs-sw01:  {uplink: core-sw01}    # Security Forces, Bldg 300
+  mdg-sw01:  {uplink: core-sw01}    # Medical Group clinic, Bldg 400
+  mxg-sw01:  {uplink: core-sw01}    # Maintenance Group hangars, Bldg 500
+  og-sw01:   {uplink: core-sw01}    # Operations Group / flightline, Bldg 600
+  msg-sw01:  {uplink: core-sw01}    # Mission Support Group, Bldg 700
+
+links:
+  - gw-rtr01 gi0/0/0 core-sw01 gi1/0/48
+
+hosts:
+  # Server farm (static addresses)
+  dc01:       {switch: srv-sw01, vlan: 100, role: dc, ip: 10.20.100.10}
+  srv-file01: {switch: srv-sw01, vlan: 100, role: server, ip: 10.20.100.20}
+  srv-sccm01: {switch: srv-sw01, vlan: 100, role: server, ip: 10.20.100.21}
+  srv-wsus01: {switch: srv-sw01, vlan: 100, role: server, ip: 10.20.100.22}
+  srv-acas01: {switch: srv-sw01, vlan: 100, role: server, ip: 10.20.100.23}
+  srv-ess01:  {switch: srv-sw01, vlan: 100, role: server, ip: 10.20.100.24}
+  srv-print01: {switch: srv-sw01, vlan: 100, role: server, ip: 10.20.100.25}
+  srv-sql01:  {switch: srv-sw01, vlan: 100, role: server, ip: 10.20.100.26}
+
+  # Workstations (DHCP from the core)
+  hq-ws{01..12}:  {switch: hq-sw01,  vlan: 10}
+  cs-ws{01..14}:  {switch: cs-sw01,  vlan: 20}
+  sfs-ws{01..12}: {switch: sfs-sw01, vlan: 30}
+  mdg-ws{01..12}: {switch: mdg-sw01, vlan: 40}
+  mxg-ws{01..12}: {switch: mxg-sw01, vlan: 50}
+  og-ws{01..12}:  {switch: og-sw01,  vlan: 60}
+  msg-ws{01..08}: {switch: msg-sw01, vlan: 70}

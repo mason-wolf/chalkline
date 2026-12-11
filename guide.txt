@@ -214,6 +214,66 @@ Example: two VLANs and router-on-a-stick
   Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4648} -MaxEvents 5
 
 
+6. Build from a file, and see it  (apply, import, webview)
+---------------------------------------------------------
+  apply samples/afb/topology.yml   build the 100-device sample base network
+  webview                          draw the network at http://localhost:7351/
+                                   (if 7351 is taken it uses the next free one;
+                                   updates live; webview 9000 = other port;
+                                   webview --lan = viewable from other computers;
+                                   webview stop). The page loads D3 from the
+                                   internet.
+  import my.simnet                 run a file of commands, one per line, exactly
+                                   as if you typed them (# starts a comment).
+                                   It can go into devices: console sw01, enable,
+                                   conf t, ..., end, exit.
+  apply t.yml --dry-run            show the commands apply would run
+  apply t.yml --export t.simnet    save them as a script for import
+
+apply turns topology.yml into the same commands you would type, runs them, and
+reports any that failed (full output in devices/.net/apply.log). It skips what
+already exists, so you can edit the file and apply it again. Delete devices/ to
+start over.
+
+topology.yml
+  name: Small office                      shown in the web view
+  domain: lab.local                       AD domain (made on the role: dc host)
+  vlans:
+    10: {name: USERS, subnet: 10.0.10.0/24}   gateway .1 on the routing switch
+    20: {name: SERVERS, subnet: 10.0.20.0/24, gateway: core1}  (if there are several)
+  routers:
+    r1:
+      model: C8300-1N1S-6T                (optional; see: show models)
+      interfaces:
+        gi0/0/0: {ip: 10.255.0.1/30, description: to core}
+        gi0/0/1.30: {ip: 10.0.30.1/24, vlan: 30}   subinterface (dot1Q 30)
+      routes: [10.0.0.0/8 10.255.0.2]
+  switches:
+    core1:
+      model: C9300-48P                    (default C9300-24T)
+      routing: true                       layer 3: SVI gateway for the VLANs
+      interfaces:
+        gi1/0/48: 10.255.0.2/30            routed port (no switchport)
+        gi1/0/47: {trunk: true}            or {trunk: [10, 20]}, or {vlan: 10}
+      routes: [0.0.0.0/0 10.255.0.1]
+      config: |                           any IOS config lines, as typed in conf t
+        ip access-list extended BLOCK-SMB
+         deny tcp any any eq 445 log
+         permit ip any any
+    acc{1..3}: {uplink: core1}            three switches, each trunked to core1
+                                          (uplink: core1 gi1/0/5 picks the port)
+  links:
+    - r1 gi0/0/0 core1 gi1/0/48
+  hosts:
+    dc01: {switch: acc1, vlan: 20, role: dc, ip: 10.0.20.5}
+    ws{01..20}: {switch: acc1, vlan: 10}   DHCP; port: picks one (single host)
+    lab{1..5}: {switch: acc2, vlan: 10, ip: 10.0.10.50+}   static, counting up
+  Host keys: switch, port, vlan, role (workstation|server|dc), ip (dhcp |
+  address | address/prefix | address+), gateway, domain, join (true/false).
+  Names can be ranges: ws{01..20}. Machines join the domain unless join: false.
+  Access switches use Te1/1/1 for their uplink and Gi1/0/1 up for machines.
+
+
 Quick start
 -----------
   > add dc dc01 lab.local

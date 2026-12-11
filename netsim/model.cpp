@@ -567,8 +567,9 @@ void Network::save_hosts()
         f << name << " " << ip_str(h.ip) << " " << ip_str(h.mask) << " " << ip_str(h.gw) << " " << h.method << "\n";
 }
 
-void Network::set_host(const std::string &name, const HostAddr &a)
+void Network::set_host(const std::string &name, const HostAddr &addr)
 {
+    const HostAddr a = addr; // copy first: addr may be this host's own entry, which erase_host frees
     erase_host(name);
     hosts[name] = a;
     host_ips.insert(a.ip);

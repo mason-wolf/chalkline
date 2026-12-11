@@ -1,4 +1,5 @@
 #include "line_editor.h"
+#include <deque>
 #include <iostream>
 #include <termios.h>
 #include <unistd.h>
@@ -13,8 +14,22 @@ static void render_command_line(const std::string &prompt, const std::string &li
     std::cout << "\r" << prompt << line << std::flush;
 }
 
+static std::deque<std::string> script_lines;
+
+void queue_script_lines(const std::vector<std::string> &lines)
+{
+    script_lines.insert(script_lines.begin(), lines.begin(), lines.end());
+}
+
 std::string read_command_with_history(const std::string &prompt, std::vector<std::string> &history)
 {
+    if (!script_lines.empty())
+    {
+        std::string line = script_lines.front();
+        script_lines.pop_front();
+        std::cout << prompt << line << "\n";
+        return line;
+    }
     struct termios original;
     if (tcgetattr(STDIN_FILENO, &original) != 0)
     {
