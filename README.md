@@ -1,4 +1,4 @@
-# simnet
+# chalkline
 
 A lightweight network simulation tool for threat hunting.
 
