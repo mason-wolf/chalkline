@@ -10,6 +10,8 @@
 #include "cli/line_editor.h"
 #include "domain/domain_commands.h"
 #include "netsim/netsim.h"
+#include "topo/topology.h"
+#include "webview/webview.h"
 #include "events/logon_events.h"
 #include <iomanip>
 #include <sstream>
@@ -91,6 +93,8 @@ bool handle_help(const std::string &input)
         "           connect <a> [port] <b> [port], disconnect <machine> | <device> <port>\n"
         "           set ip <machine> <ip>/<prefix> [gw] | dhcp, renew <machine>|all\n"
         "Log in     ssh <user>@<machine>, ssh admin@<switch|router> (or console <name>)\n"
+        "Build      apply <topology.yml> [--dry-run|--export <script>], import <script>\n"
+        "View       webview [port] [--lan], webview stop   (draws the network in a browser)\n"
         "Attacks    bruteforce <machine> <user> [count] [from <m>], spray <machine> <pw> [from <m>]\n"
         "Other      clear, exit        Type help inside a machine or ? on a device. More: guide.txt\n";
     return true;
@@ -714,6 +718,11 @@ void MachineManager::run()
         }
 
         if (handle_clear(input) || handle_help(input))
+        {
+            continue;
+        }
+
+        if (topo::handle_top_level(input) || webview::handle_top_level(input))
         {
             continue;
         }
